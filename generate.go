@@ -154,13 +154,11 @@ func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
 	// Parse all Go files for the type and its methods
 	fset := token.NewFileSet()
 	var packageName string
-	var selectedDecl ast.Decl
-	var methods []*ast.FuncDecl
 
-	// Parse method selector if any
-	receiverName, methodName, isMethod := strings.Cut(typeName, ".")
-	if isMethod && (receiverName == "" || methodName == "" || strings.Contains(methodName, ".")) {
-		return fmt.Errorf("invalid method selector %q", typeName)
+	// Create a new symbol selection for the type
+	selection, err := newSymbolSelection(typeName)
+	if err != nil {
+		return err
 	}
 
 	// Loop through files
@@ -198,92 +196,17 @@ func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
 		// Attach comments to struct fields
 		attachFieldComments(fset, file)
 
-		// Collect type and methods
-		for _, decl := range file.Decls {
-			switch d := decl.(type) {
-
-			// Handle type declarations
-			case *ast.GenDecl:
-				if d.Tok != token.TYPE {
-					continue
-				}
-				for _, spec := range d.Specs {
-					typeSpec, ok := spec.(*ast.TypeSpec)
-
-					// Skip if not the type we're looking for
-					if !ok || typeSpec.Name.Name != typeName {
-						continue
-					}
-
-					// Must be exported
-					if !typeSpec.Name.IsExported() {
-						return fmt.Errorf("type %s is not exported", typeName)
-					}
-
-					// Must not be declared twice
-					if selectedDecl != nil {
-						return fmt.Errorf("type %s is declared more than once in %s", typeName, packageDir)
-					}
-
-					// Use doc from type or declaration
-					doc := d.Doc
-					if typeSpec.Doc != nil {
-						doc = typeSpec.Doc
-					}
-
-					// Save the selected declaration
-					selectedDecl = &ast.GenDecl{
-						Doc:   doc,
-						Tok:   d.Tok,
-						Specs: []ast.Spec{typeSpec},
-					}
-				}
-
-			case *ast.FuncDecl:
-				// Handle method selector
-				if isMethod {
-					if d.Recv != nil && receiverTypeName(d) == receiverName && d.Name.Name == methodName {
-						if !d.Name.IsExported() {
-							return fmt.Errorf("method %s is not exported", typeName)
-						}
-						if selectedDecl != nil {
-							return fmt.Errorf("symbol %s is declared more than once in %s", typeName, packageDir)
-						}
-						selectedDecl = d
-					}
-					continue
-				}
-
-				// Select a top-level function by name
-				if d.Recv == nil && d.Name.Name == typeName {
-					if !d.Name.IsExported() {
-						return fmt.Errorf("func %s is not exported", typeName)
-					}
-					if selectedDecl != nil {
-						return fmt.Errorf("symbol %s is declared more than once in %s", typeName, packageDir)
-					}
-					selectedDecl = d
-					continue
-				}
-
-				// Collect methods when the selected symbol is their receiver type
-				if d.Recv != nil && receiverTypeName(d) == typeName {
-					methods = append(methods, d)
-				}
-
-			}
+		// Add file to selection
+		if err := selection.addFile(file, packageDir); err != nil {
+			return err
 		}
+
 	}
 
-	// If no symbol found
-	if selectedDecl == nil {
-		return fmt.Errorf("exported symbol %s not found in %s", typeName, packageDir)
-	}
-
-	// Consolidate decls and methods into one list
-	decls := []ast.Decl{selectedDecl}
-	for _, method := range methods {
-		decls = append(decls, method)
+	// Get all relevant decls from selection
+	decls, err := selection.declarations(packageDir)
+	if err != nil {
+		return err
 	}
 
 	// Generate LuaCATS output directly to the destination
@@ -406,4 +329,120 @@ func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Wr
 	}
 
 	return nil
+}
+
+type symbolSelection struct {
+	typeName     string
+	receiverName string
+	methodName   string
+	isMethod     bool
+	declaration  ast.Decl
+	methods      []*ast.FuncDecl
+}
+
+func newSymbolSelection(typeName string) (*symbolSelection, error) {
+	receiverName, methodName, isMethod := strings.Cut(typeName, ".")
+	if isMethod && (receiverName == "" || methodName == "" || strings.Contains(methodName, ".")) {
+		return nil, fmt.Errorf("invalid method selector %q", typeName)
+	}
+
+	return &symbolSelection{
+		typeName:     typeName,
+		receiverName: receiverName,
+		methodName:   methodName,
+		isMethod:     isMethod,
+	}, nil
+}
+
+func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
+	// Collect type and methods
+	for _, decl := range file.Decls {
+		switch d := decl.(type) {
+
+		// Handle type declarations
+		case *ast.GenDecl:
+			if d.Tok != token.TYPE {
+				continue
+			}
+			for _, spec := range d.Specs {
+				typeSpec, ok := spec.(*ast.TypeSpec)
+
+				// Skip if not the type we're looking for
+				if !ok || typeSpec.Name.Name != s.typeName {
+					continue
+				}
+
+				// Must be exported
+				if !typeSpec.Name.IsExported() {
+					return fmt.Errorf("type %s is not exported", s.typeName)
+				}
+
+				// Must not be declared twice
+				if s.declaration != nil {
+					return fmt.Errorf("type %s is declared more than once in %s", s.typeName, packageDir)
+				}
+
+				// Use doc from type or declaration
+				doc := d.Doc
+				if typeSpec.Doc != nil {
+					doc = typeSpec.Doc
+				}
+
+				// Save the selected declaration
+				s.declaration = &ast.GenDecl{
+					Doc:   doc,
+					Tok:   d.Tok,
+					Specs: []ast.Spec{typeSpec},
+				}
+			}
+
+		case *ast.FuncDecl:
+			// Handle method selector
+			if s.isMethod {
+				if d.Recv != nil && receiverTypeName(d) == s.receiverName && d.Name.Name == s.methodName {
+					if !d.Name.IsExported() {
+						return fmt.Errorf("method %s is not exported", s.typeName)
+					}
+					if s.declaration != nil {
+						return fmt.Errorf("symbol %s is declared more than once in %s", s.typeName, packageDir)
+					}
+					s.declaration = d
+				}
+				continue
+			}
+
+			// Select a top-level function by name
+			if d.Recv == nil && d.Name.Name == s.typeName {
+				if !d.Name.IsExported() {
+					return fmt.Errorf("func %s is not exported", s.typeName)
+				}
+				if s.declaration != nil {
+					return fmt.Errorf("symbol %s is declared more than once in %s", s.typeName, packageDir)
+				}
+				s.declaration = d
+				continue
+			}
+
+			// Collect methods when the selected symbol is their receiver type
+			if d.Recv != nil && receiverTypeName(d) == s.receiverName {
+				s.methods = append(s.methods, d)
+			}
+
+		}
+	}
+
+	return nil
+}
+
+func (s *symbolSelection) declarations(packageDir string) ([]ast.Decl, error) {
+	if s.declaration == nil {
+		return nil, fmt.Errorf("exported symbol %s not found in %s", s.typeName, packageDir)
+	}
+
+	decls := []ast.Decl{s.declaration}
+	for _, method := range s.methods {
+		decls = append(decls, method)
+	}
+
+	return decls, nil
 }
