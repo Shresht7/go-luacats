@@ -235,7 +235,7 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 				if !ok {
 					continue
 				}
-				if err := generateTypeDocs(d, typeSpec, w); err != nil {
+				if err := generateTypeDocs(typeSpec, d.Doc, w); err != nil {
 					return err
 				}
 			}
@@ -250,18 +250,17 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 	return nil
 }
 
-func generateTypeDocs(decl *ast.GenDecl, spec *ast.TypeSpec, w io.Writer) error {
+func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
 	if !spec.Name.IsExported() {
 		return nil
 	}
 
-	doc := decl.Doc
+	doc := fallbackDoc
 	if spec.Doc != nil {
 		doc = spec.Doc
 	}
 
 	switch t := spec.Type.(type) {
-
 	case *ast.StructType:
 		return generateStructDocs(spec.Name.Name, doc, t, w)
 
@@ -270,7 +269,6 @@ func generateTypeDocs(decl *ast.GenDecl, spec *ast.TypeSpec, w io.Writer) error 
 
 	default:
 		return generateAliasDocs(spec.Name.Name, doc, t, w)
-
 	}
 }
 
