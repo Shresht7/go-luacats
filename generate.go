@@ -273,12 +273,8 @@ func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Wr
 }
 
 func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Writer) error {
-	if doc != nil {
-		for line := range strings.SplitSeq(strings.TrimSpace(doc.Text()), "\n") {
-			if _, err := fmt.Fprintf(dst, "--- %s\n", line); err != nil {
-				return fmt.Errorf("write LuaCATS output: %w", err)
-			}
-		}
+	if err := writeDocComment(dst, doc); err != nil {
+		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 
 	if _, err := fmt.Fprintf(dst, "---@alias %s %s\n\n", name, goTypeToLua(t)); err != nil {

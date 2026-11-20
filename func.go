@@ -17,13 +17,8 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	recvType := receiverTypeName(d)
 
 	// Docstrings
-	if d.Doc != nil {
-		doc := strings.TrimSpace(d.Doc.Text())
-		for _, line := range strings.Split(doc, "\n") {
-			if _, err := fmt.Fprintf(w, "--- %s\n", line); err != nil {
-				return err
-			}
-		}
+	if err := writeDocComment(w, d.Doc); err != nil {
+		return err
 	}
 
 	// Parameters
