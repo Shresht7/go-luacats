@@ -151,56 +151,20 @@ func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
 		return fmt.Errorf("read package directory %s: %w", packageDir, err)
 	}
 
-	// Parse all Go files for the type and its methods
-	fset := token.NewFileSet()
-	var packageName string
-
 	// Create a new symbol selection for the type
 	selection, err := newSymbolSelection(typeName)
 	if err != nil {
 		return err
 	}
 
-	// Loop through files
-	for _, entry := range entries {
-		name := entry.Name()
-
-		// Skip non-Go files and tests
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-
-		// Respect build constraints and the current GOOS/GOARCH
-		matches, err := build.Default.MatchFile(packageDir, name)
-		if err != nil {
-			return fmt.Errorf("check build constraints for %s: %w", name, err)
-		}
-		if !matches {
-			continue
-		}
-
-		// Parse the Go file
-		path := filepath.Join(packageDir, name)
-		file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
-		if err != nil {
-			return fmt.Errorf("parse %s: %w", path, err)
-		}
-
-		// Check package name
-		if packageName == "" {
-			packageName = file.Name.Name
-		} else if packageName != file.Name.Name {
-			return fmt.Errorf("package mismatch in %s: got %s, want %s", path, file.Name.Name, packageName)
-		}
-
-		// Attach comments to struct fields
-		attachFieldComments(fset, file)
-
+	if err := parsePackageFiles(packageDir, entries, func(file *ast.File) error {
 		// Add file to selection
 		if err := selection.addFile(file, packageDir); err != nil {
 			return err
 		}
-
+		return nil
+	}); err != nil {
+		return err
 	}
 
 	// Get all relevant decls from selection
@@ -440,4 +404,52 @@ func (s *symbolSelection) declarations(packageDir string) ([]ast.Decl, error) {
 	}
 
 	return decls, nil
+}
+
+func parsePackageFiles(packageDir string, entries []os.DirEntry, visit func(*ast.File) error) error {
+	// Parse all Go files for the type and its methods
+	fset := token.NewFileSet()
+	var packageName string
+
+	// Loop through files
+	for _, entry := range entries {
+		name := entry.Name()
+
+		// Skip non-Go files and tests
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+
+		// Respect build constraints and the current GOOS/GOARCH
+		matches, err := build.Default.MatchFile(packageDir, name)
+		if err != nil {
+			return fmt.Errorf("check build constraints for %s: %w", name, err)
+		}
+		if !matches {
+			continue
+		}
+
+		// Parse the Go file
+		path := filepath.Join(packageDir, name)
+		file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
+		if err != nil {
+			return fmt.Errorf("parse %s: %w", path, err)
+		}
+
+		// Check package name
+		if packageName == "" {
+			packageName = file.Name.Name
+		} else if packageName != file.Name.Name {
+			return fmt.Errorf("package mismatch in %s: got %s, want %s", path, file.Name.Name, packageName)
+		}
+
+		// Attach comments to struct fields
+		attachFieldComments(fset, file)
+
+		if err := visit(file); err != nil {
+			return err
+		}
+	}
+
+	return nil
 }
