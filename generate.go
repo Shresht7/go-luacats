@@ -299,12 +299,7 @@ func generateTypeDocs(decl *ast.GenDecl, spec *ast.TypeSpec, w io.Writer) error 
 	switch t := spec.Type.(type) {
 
 	case *ast.StructType:
-		singleTypeDecl := &ast.GenDecl{
-			Doc:   doc,
-			Tok:   decl.Tok,
-			Specs: []ast.Spec{spec},
-		}
-		return generateStructDocs(singleTypeDecl, w)
+		return generateStructDocs(spec.Name.Name, doc, t, w)
 
 	case *ast.InterfaceType:
 		return generateInterfaceDocs(spec.Name.Name, doc, t, w)
