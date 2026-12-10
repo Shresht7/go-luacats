@@ -1,5 +1,11 @@
 ---@meta
 
+--- Sum of two integers
+---@param a integer
+---@param b integer
+---@return integer
+function Sum(a, b) end
+
 --- Position in 3D space
 ---@class Position
 ---@field X number
@@ -20,4 +26,19 @@ local Line = {}
 --- Length of the line
 ---@return number
 function Line:Length() end
+
+--- Transposes a matrix
+---@param m integer[][]
+---@return integer[][]
+function Transpose(m) end
+
+--- Returns two integers
+---@return integer
+---@return integer
+function MultiReturn() end
+
+--- Sums all numbers in the variadic argument list
+---@param nums any
+---@return integer
+function Variadic(nums) end
 
