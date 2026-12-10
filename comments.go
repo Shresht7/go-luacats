@@ -49,3 +49,18 @@ func attachFieldComments(fset *token.FileSet, file *ast.File) {
 		}
 	}
 }
+
+// Write doc comment lines to w
+func writeDocComment(w io.Writer, doc *ast.CommentGroup) error {
+	if doc == nil {
+		return nil
+	}
+
+	for line := range strings.SplitSeq(strings.TrimSpace(doc.Text()), "\n") {
+		if _, err := fmt.Fprintf(w, "--- %s\n", line); err != nil {
+			return err
+		}
+	}
+
+	return nil
+}

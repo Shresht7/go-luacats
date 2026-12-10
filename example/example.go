@@ -2,6 +2,13 @@ package example
 
 import "math"
 
+const Pi = 3.14
+
+// Sum of two integers
+func Sum(a, b int) int {
+	return a + b
+}
+
 // Position in 3D space
 type Position struct {
 	X float64
@@ -26,4 +33,20 @@ type Line struct {
 // Length of the line
 func (l *Line) Length() float64 {
 	return Distance(l.start, l.end)
+}
+
+// Transposes a matrix
+func Transpose(m [][]int) [][]int {
+	return nil
+}
+
+// Returns two integers
+func MultiReturn() (int, int) {
+	return 1, 2
+}
+
+// TODO: Does not currently generate correct docs for variadic arguments
+// Sums all numbers in the variadic argument list
+func Variadic(nums ...int) int {
+	return 0
 }

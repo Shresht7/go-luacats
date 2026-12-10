@@ -4,13 +4,10 @@ import (
 	"bytes"
 	"fmt"
 	"go/ast"
-	"go/build"
 	"go/parser"
 	"go/token"
 	"io"
 	"os"
-	"path/filepath"
-	"strings"
 )
 
 // Generate parses one Go source file from `src` and writes its LuaCATS definitions to `dst`.
@@ -37,6 +34,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 
 	// Process the AST and write LuaCATS output directly to the destination
 	return processDecls(file.Decls, dst)
+
 }
 
 // GenerateFromFile opens source, generates its LuaCATS definitions, and writes them to dst.
@@ -62,6 +60,7 @@ func GenerateFromFile(source string, dst io.Writer) error {
 	}
 
 	return nil
+
 }
 
 // GenerateFileFromFile reads source file and writes its LuaCATS definitions to the target file.
@@ -130,198 +129,7 @@ func GenerateFileFromFile(source, target string) (err error) {
 
 	// All done
 	return nil
-}
 
-// GenerateSymbol writes LuaCATS definitions for a given symbol.
-// GenerateSymbol does not close dst.
-func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
-
-	// Check package directory exists and is a directory
-	info, err := os.Stat(packageDir)
-	if err != nil {
-		return fmt.Errorf("stat package directory %s: %w", packageDir, err)
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("%s is not a package directory", packageDir)
-	}
-
-	// Read all Go files in the package
-	entries, err := os.ReadDir(packageDir)
-	if err != nil {
-		return fmt.Errorf("read package directory %s: %w", packageDir, err)
-	}
-
-	// Parse all Go files for the type and its methods
-	fset := token.NewFileSet()
-	var packageName string
-	var selectedDecl ast.Decl
-	var methods []*ast.FuncDecl
-
-	// Parse method selector if any
-	receiverName, methodName, isMethod := strings.Cut(typeName, ".")
-	if isMethod && (receiverName == "" || methodName == "" || strings.Contains(methodName, ".")) {
-		return fmt.Errorf("invalid method selector %q", typeName)
-	}
-
-	// Loop through files
-	for _, entry := range entries {
-		name := entry.Name()
-
-		// Skip non-Go files and tests
-		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
-			continue
-		}
-
-		// Respect build constraints and the current GOOS/GOARCH
-		matches, err := build.Default.MatchFile(packageDir, name)
-		if err != nil {
-			return fmt.Errorf("check build constraints for %s: %w", name, err)
-		}
-		if !matches {
-			continue
-		}
-
-		// Parse the Go file
-		path := filepath.Join(packageDir, name)
-		file, err := parser.ParseFile(fset, path, nil, parser.ParseComments)
-		if err != nil {
-			return fmt.Errorf("parse %s: %w", path, err)
-		}
-
-		// Check package name
-		if packageName == "" {
-			packageName = file.Name.Name
-		} else if packageName != file.Name.Name {
-			return fmt.Errorf("package mismatch in %s: got %s, want %s", path, file.Name.Name, packageName)
-		}
-
-		// Attach comments to struct fields
-		attachFieldComments(fset, file)
-
-		// Collect type and methods
-		for _, decl := range file.Decls {
-			switch d := decl.(type) {
-
-			// Handle type declarations
-			case *ast.GenDecl:
-				if d.Tok != token.TYPE {
-					continue
-				}
-				for _, spec := range d.Specs {
-					typeSpec, ok := spec.(*ast.TypeSpec)
-
-					// Skip if not the type we're looking for
-					if !ok || typeSpec.Name.Name != typeName {
-						continue
-					}
-
-					// Must be exported
-					if !typeSpec.Name.IsExported() {
-						return fmt.Errorf("type %s is not exported", typeName)
-					}
-
-					// Must not be declared twice
-					if selectedDecl != nil {
-						return fmt.Errorf("type %s is declared more than once in %s", typeName, packageDir)
-					}
-
-					// Use doc from type or declaration
-					doc := d.Doc
-					if typeSpec.Doc != nil {
-						doc = typeSpec.Doc
-					}
-
-					// Save the selected declaration
-					selectedDecl = &ast.GenDecl{
-						Doc:   doc,
-						Tok:   d.Tok,
-						Specs: []ast.Spec{typeSpec},
-					}
-				}
-
-			case *ast.FuncDecl:
-				// Handle method selector
-				if isMethod {
-					if d.Recv != nil && receiverTypeName(d) == receiverName && d.Name.Name == methodName {
-						if !d.Name.IsExported() {
-							return fmt.Errorf("method %s is not exported", typeName)
-						}
-						if selectedDecl != nil {
-							return fmt.Errorf("symbol %s is declared more than once in %s", typeName, packageDir)
-						}
-						selectedDecl = d
-					}
-					continue
-				}
-
-				// Select a top-level function by name
-				if d.Recv == nil && d.Name.Name == typeName {
-					if !d.Name.IsExported() {
-						return fmt.Errorf("func %s is not exported", typeName)
-					}
-					if selectedDecl != nil {
-						return fmt.Errorf("symbol %s is declared more than once in %s", typeName, packageDir)
-					}
-					selectedDecl = d
-					continue
-				}
-
-				// Collect methods when the selected symbol is their receiver type
-				if d.Recv != nil && receiverTypeName(d) == typeName {
-					methods = append(methods, d)
-				}
-
-			}
-		}
-	}
-
-	// If no symbol found
-	if selectedDecl == nil {
-		return fmt.Errorf("exported symbol %s not found in %s", typeName, packageDir)
-	}
-
-	// Consolidate decls and methods into one list
-	decls := []ast.Decl{selectedDecl}
-	for _, method := range methods {
-		decls = append(decls, method)
-	}
-
-	// Generate LuaCATS output directly to the destination
-	if err := processDecls(decls, dst); err != nil {
-		return fmt.Errorf("write LuaCATS output: %w", err)
-	}
-	return nil
-}
-
-// Returns the type name of the receiver for a method, if any
-func receiverTypeName(decl *ast.FuncDecl) string {
-
-	// No receiver
-	if decl.Recv == nil || len(decl.Recv.List) == 0 {
-		return ""
-	}
-
-	// Get the receiver type
-	receiver := decl.Recv.List[0].Type
-	if pointer, ok := receiver.(*ast.StarExpr); ok {
-		receiver = pointer.X
-	}
-
-	// Handle pointer receivers
-	switch receiver := receiver.(type) {
-	case *ast.Ident:
-		return receiver.Name
-	case *ast.IndexExpr:
-		if name, ok := receiver.X.(*ast.Ident); ok {
-			return name.Name
-		}
-	case *ast.IndexListExpr:
-		if name, ok := receiver.X.(*ast.Ident); ok {
-			return name.Name
-		}
-	}
-
-	return ""
 }
 
 // Renders LuaCATS for decls
@@ -348,7 +156,7 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 				if !ok {
 					continue
 				}
-				if err := generateTypeDocs(d, typeSpec, w); err != nil {
+				if err := generateTypeDocs(typeSpec, d.Doc, w); err != nil {
 					return err
 				}
 			}
@@ -361,44 +169,34 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 		}
 	}
 	return nil
+
 }
 
-func generateTypeDocs(decl *ast.GenDecl, spec *ast.TypeSpec, w io.Writer) error {
+func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
 	if !spec.Name.IsExported() {
 		return nil
 	}
 
-	doc := decl.Doc
+	doc := fallbackDoc
 	if spec.Doc != nil {
 		doc = spec.Doc
 	}
 
 	switch t := spec.Type.(type) {
-
 	case *ast.StructType:
-		singleTypeDecl := &ast.GenDecl{
-			Doc:   doc,
-			Tok:   decl.Tok,
-			Specs: []ast.Spec{spec},
-		}
-		return generateStructDocs(singleTypeDecl, w)
+		return generateStructDocs(spec.Name.Name, doc, t, w)
 
 	case *ast.InterfaceType:
 		return generateInterfaceDocs(spec.Name.Name, doc, t, w)
 
 	default:
 		return generateAliasDocs(spec.Name.Name, doc, t, w)
-
 	}
 }
 
 func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Writer) error {
-	if doc != nil {
-		for line := range strings.SplitSeq(strings.TrimSpace(doc.Text()), "\n") {
-			if _, err := fmt.Fprintf(dst, "--- %s\n", line); err != nil {
-				return fmt.Errorf("write LuaCATS output: %w", err)
-			}
-		}
+	if err := writeDocComment(dst, doc); err != nil {
+		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 
 	if _, err := fmt.Fprintf(dst, "---@alias %s %s\n\n", name, goTypeToLua(t)); err != nil {

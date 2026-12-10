@@ -16,21 +16,27 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	// Determine the Receiver struct (e.g. func (b *Buffer) ... -> Buffer)
 	recvType := receiverTypeName(d)
 
+	return writeFuncDocs(w, d.Name.Name, recvType, d.Doc, d.Type)
+}
+
+// Write LuaCATS docs for a function or method
+func writeFuncDocs(
+	w io.Writer,
+	name string,
+	recvType string,
+	doc *ast.CommentGroup,
+	funcType *ast.FuncType,
+) error {
 	// Docstrings
-	if d.Doc != nil {
-		doc := strings.TrimSpace(d.Doc.Text())
-		for _, line := range strings.Split(doc, "\n") {
-			if _, err := fmt.Fprintf(w, "--- %s\n", line); err != nil {
-				return err
-			}
-		}
+	if err := writeDocComment(w, doc); err != nil {
+		return err
 	}
 
 	// Parameters
 	var paramNames []string
 	paramIndex := 0
-	if d.Type.Params != nil {
-		for _, param := range d.Type.Params.List {
+	if funcType.Params != nil {
+		for _, param := range funcType.Params.List {
 			desc := fieldDescription(param)
 			luaType := goTypeToLua(param.Type)
 			if len(param.Names) > 0 {
@@ -53,8 +59,8 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	}
 
 	// Returns
-	if d.Type.Results != nil {
-		for _, res := range d.Type.Results.List {
+	if funcType.Results != nil {
+		for _, res := range funcType.Results.List {
 			if len(res.Names) > 0 {
 				for _, name := range res.Names {
 					if _, err := fmt.Fprintf(w, "---@return %s %s\n", goTypeToLua(res.Type), name.Name); err != nil {
@@ -73,6 +79,38 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	if recvType != "" {
 		recvPart = recvType + ":"
 	}
-	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, d.Name.Name, paramsJoined)
+	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, name, paramsJoined)
 	return err
+}
+
+// Returns the type name of the receiver for a method, if any
+func receiverTypeName(decl *ast.FuncDecl) string {
+
+	// No receiver
+	if decl.Recv == nil || len(decl.Recv.List) == 0 {
+		return ""
+	}
+
+	// Get the receiver type
+	receiver := decl.Recv.List[0].Type
+	if pointer, ok := receiver.(*ast.StarExpr); ok {
+		receiver = pointer.X
+	}
+
+	// Handle different receiver types
+	switch receiver := receiver.(type) {
+	case *ast.Ident:
+		return receiver.Name
+	case *ast.IndexExpr:
+		if name, ok := receiver.X.(*ast.Ident); ok {
+			return name.Name
+		}
+	case *ast.IndexListExpr:
+		if name, ok := receiver.X.(*ast.Ident); ok {
+			return name.Name
+		}
+	}
+
+	return ""
+
 }

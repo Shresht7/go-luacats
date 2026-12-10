@@ -4,17 +4,13 @@ import (
 	"fmt"
 	"go/ast"
 	"io"
-	"strings"
 )
 
 // generateInterfaceDocs emits an interface and its directly delcared methods
 func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.InterfaceType, w io.Writer) error {
-	if doc != nil {
-		for _, line := range strings.Split(strings.TrimSpace(doc.Text()), "\n") {
-			if _, err := fmt.Fprintf(w, "--- %s\n", line); err != nil {
-				return err
-			}
-		}
+	// Write interface doc comments
+	if err := writeDocComment(w, doc); err != nil {
+		return err
 	}
 
 	if _, err := fmt.Fprintf(w, "---@class %s\nlocal %s = {}\n\n", name, name); err != nil {
@@ -32,16 +28,7 @@ func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.Interf
 				continue
 			}
 
-			method := &ast.FuncDecl{
-				Doc:  field.Doc,
-				Name: methodName,
-				Type: methodType,
-				Recv: &ast.FieldList{
-					List: []*ast.Field{{Type: ast.NewIdent(name)}},
-				},
-			}
-
-			if err := generateFuncDocs(method, w); err != nil {
+			if err := writeFuncDocs(w, methodName.Name, name, field.Doc, methodType); err != nil {
 				return err
 			}
 		}

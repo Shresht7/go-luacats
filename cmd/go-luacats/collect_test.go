@@ -1,6 +1,7 @@
 package main
 
 import (
+	"go/build"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -78,5 +79,67 @@ func TestCollectGoFilesMissingSource(t *testing.T) {
 
 	if isDir {
 		t.Fatal("isDir = true, want false")
+	}
+}
+
+func TestCollectGoFilesRespectsBuildConstraints(t *testing.T) {
+	source := t.TempDir()
+
+	files := map[string]string{
+		"active.go":       "//go:build " + build.Default.GOOS + "\n\npackage example\n",
+		"inactive.go":     "//go:build !" + build.Default.GOOS + "\n\npackage example\n",
+		"example_test.go": "package example\n",
+	}
+
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(source, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	got, isDir, err := collectGoFiles(source)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if !isDir {
+		t.Fatal("isDir = false, want true")
+	}
+
+	want := []string{filepath.Join(source, "active.go")}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("files = %v, want %v", got, want)
+	}
+}
+
+func TestCollectGoFilesKeepExplicitFiles(t *testing.T) {
+	dir := t.TempDir()
+
+	files := map[string]string{
+		"example_test.go": "package example\n",
+		"inactive.go":     "//go:build !" + build.Default.GOOS + "\n\npackage example\n",
+	}
+
+	for name, content := range files {
+		t.Run(name, func(t *testing.T) {
+			source := filepath.Join(dir, name)
+			if err := os.WriteFile(source, []byte(content), 0644); err != nil {
+				t.Fatal(err)
+			}
+
+			got, isDir, err := collectGoFiles(source)
+			if err != nil {
+				t.Fatal(err)
+			}
+
+			if isDir {
+				t.Fatal("isDir = true, want false")
+			}
+
+			want := []string{source}
+			if !reflect.DeepEqual(got, want) {
+				t.Fatalf("files = %v, want %v", got, want)
+			}
+		})
 	}
 }
