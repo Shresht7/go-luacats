@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"go/build"
 	"os"
 	"path/filepath"
 	"strings"
@@ -24,9 +25,21 @@ func collectGoFiles(source string) (files []string, isDir bool, err error) {
 	}
 
 	for _, entry := range entries {
-		if !entry.IsDir() && strings.HasSuffix(entry.Name(), ".go") {
-			files = append(files, filepath.Join(source, entry.Name()))
+		name := entry.Name()
+		if entry.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
 		}
+
+		matches, err := build.Default.MatchFile(source, name)
+		if err != nil {
+			return nil, true, fmt.Errorf("check build constraints for %s: %w", filepath.Join(source, name), err)
+		}
+
+		if !matches {
+			continue
+		}
+
+		files = append(files, filepath.Join(source, name))
 	}
 
 	return files, true, nil

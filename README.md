@@ -110,7 +110,7 @@ go-luacats path/to/module generated/ --symbol internal/action.MyType --symbol in
 go doc -src os.ReadFile | go-luacats -
 ```
 
-When a target directory is provided, processing is **non-recursive** and generates one Lua file per top-level Go file.
+Directory processing is **non-recursive**. It skips `_test.go` files and files excluded by the build constraints for the configured platform. An explicitly supplied file is processed regardless of those filters.
 
 > [!CAUTION]
 > Existing output files are **overwritten**!
