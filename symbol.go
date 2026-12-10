@@ -110,15 +110,9 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 					return fmt.Errorf("type %s is declared more than once in %s", s.symbolName, packageDir)
 				}
 
-				// Use doc from type or declaration
-				doc := d.Doc
-				if typeSpec.Doc != nil {
-					doc = typeSpec.Doc
-				}
-
 				// Save the selected declaration
 				s.declaration = &ast.GenDecl{
-					Doc:   doc,
+					Doc:   d.Doc,
 					Tok:   d.Tok,
 					Specs: []ast.Spec{typeSpec},
 				}
