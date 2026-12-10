@@ -37,12 +37,9 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 		return err
 	}
 
+	// Parse package files and add to selection
 	if err := parsePackageFiles(packageDir, entries, func(file *ast.File) error {
-		// Add file to selection
-		if err := selection.addFile(file, packageDir); err != nil {
-			return err
-		}
-		return nil
+		return selection.addFile(file, packageDir)
 	}); err != nil {
 		return err
 	}
