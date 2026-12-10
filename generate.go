@@ -34,6 +34,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 
 	// Process the AST and write LuaCATS output directly to the destination
 	return processDecls(file.Decls, dst)
+
 }
 
 // GenerateFromFile opens source, generates its LuaCATS definitions, and writes them to dst.
@@ -59,6 +60,7 @@ func GenerateFromFile(source string, dst io.Writer) error {
 	}
 
 	return nil
+
 }
 
 // GenerateFileFromFile reads source file and writes its LuaCATS definitions to the target file.
@@ -127,6 +129,7 @@ func GenerateFileFromFile(source, target string) (err error) {
 
 	// All done
 	return nil
+
 }
 
 // Returns the type name of the receiver for a method, if any
@@ -158,6 +161,7 @@ func receiverTypeName(decl *ast.FuncDecl) string {
 	}
 
 	return ""
+
 }
 
 // Renders LuaCATS for decls
@@ -197,6 +201,7 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 		}
 	}
 	return nil
+
 }
 
 func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {

@@ -3,6 +3,8 @@ package luacats
 import (
 	"bytes"
 	"errors"
+	"fmt"
+	"go/build"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,6 +61,58 @@ func helper() {}
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateSymbolRespectsBuildConstraints(t *testing.T) {
+	packageDir := t.TempDir()
+	files := map[string]string{
+		"point.go":    "package api\n\ntype Point struct{}\n",
+		"included.go": "//go:build " + build.Default.GOOS + "\n\npackage api\n\nfunc (Point) Move() {}\n",
+		"excluded.go": "//go:build !" + build.Default.GOOS + "\n\npackage other\n\ntype Point struct{}\n",
+	}
+
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(packageDir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Point", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Point\n" +
+		"local Point = {}\n\n" +
+		"function Point:Move() end\n\n"
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateSymbolRejectsPackageMismatch(t *testing.T) {
+	packageDir := t.TempDir()
+	files := map[string]string{
+		"a.go": "package api\n\ntype Point struct{}\n",
+		"b.go": "package other\n",
+	}
+
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(packageDir, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	var output bytes.Buffer
+	err := GenerateSymbol(packageDir, "Point", &output)
+	want := fmt.Sprintf("package mismatch in %s: got other, want api", filepath.Join(packageDir, "b.go"))
+	if err == nil || err.Error() != want {
+		t.Fatalf("got error %v, want %q", err, want)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("output should be empty: %q", output.String())
 	}
 }
 
