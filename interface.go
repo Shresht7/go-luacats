@@ -28,16 +28,7 @@ func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.Interf
 				continue
 			}
 
-			method := &ast.FuncDecl{
-				Doc:  field.Doc,
-				Name: methodName,
-				Type: methodType,
-				Recv: &ast.FieldList{
-					List: []*ast.Field{{Type: ast.NewIdent(name)}},
-				},
-			}
-
-			if err := generateFuncDocs(method, w); err != nil {
+			if err := writeFuncDocs(w, methodName.Name, name, field.Doc, methodType); err != nil {
 				return err
 			}
 		}

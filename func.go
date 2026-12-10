@@ -16,16 +16,27 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	// Determine the Receiver struct (e.g. func (b *Buffer) ... -> Buffer)
 	recvType := receiverTypeName(d)
 
+	return writeFuncDocs(w, d.Name.Name, recvType, d.Doc, d.Type)
+}
+
+// Write LuaCATS docs for a function or method
+func writeFuncDocs(
+	w io.Writer,
+	name string,
+	recvType string,
+	doc *ast.CommentGroup,
+	funcType *ast.FuncType,
+) error {
 	// Docstrings
-	if err := writeDocComment(w, d.Doc); err != nil {
+	if err := writeDocComment(w, doc); err != nil {
 		return err
 	}
 
 	// Parameters
 	var paramNames []string
 	paramIndex := 0
-	if d.Type.Params != nil {
-		for _, param := range d.Type.Params.List {
+	if funcType.Params != nil {
+		for _, param := range funcType.Params.List {
 			desc := fieldDescription(param)
 			luaType := goTypeToLua(param.Type)
 			if len(param.Names) > 0 {
@@ -48,8 +59,8 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	}
 
 	// Returns
-	if d.Type.Results != nil {
-		for _, res := range d.Type.Results.List {
+	if funcType.Results != nil {
+		for _, res := range funcType.Results.List {
 			if len(res.Names) > 0 {
 				for _, name := range res.Names {
 					if _, err := fmt.Fprintf(w, "---@return %s %s\n", goTypeToLua(res.Type), name.Name); err != nil {
@@ -68,6 +79,6 @@ func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
 	if recvType != "" {
 		recvPart = recvType + ":"
 	}
-	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, d.Name.Name, paramsJoined)
+	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, name, paramsJoined)
 	return err
 }
