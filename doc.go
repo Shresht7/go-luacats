@@ -1,9 +1,10 @@
-// Package luacats generates LuaCATS definitions from Go source code
+// Package luacats generates LuaCATS definitions from Go source code.
 //
-// It handles exported functions and methods, exported struct types and fields,
-// and comments on struct fields and function parameters.
+// It supports exported functions and methods, structs and their exported fields,
+// interfaces and their directly declared exported methods, and other type declarations.
 //
-// Use Generate for reader-to-writer generation
-// Use GenerateFromFile for file-to-writer generation
-// Use GenerateFileFromFile for file-to-file generation
+// Use Generate for reader-to-writer generation,
+// GenerateFromFile for file-to-writer generation,
+// GenerateFileFromFile for file-to-file generation,
+// and GenerateSymbol to generate a selected symbol from a package.
 package luacats
