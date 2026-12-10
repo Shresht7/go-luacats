@@ -14,7 +14,7 @@ import (
 
 // GenerateSymbol writes LuaCATS definitions for a given symbol.
 // GenerateSymbol does not close dst.
-func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
+func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 
 	// Check package directory exists and is a directory
 	info, err := os.Stat(packageDir)
@@ -32,7 +32,7 @@ func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
 	}
 
 	// Create a new symbol selection for the type
-	selection, err := newSymbolSelection(typeName)
+	selection, err := newSymbolSelection(symbolName)
 	if err != nil {
 		return err
 	}
@@ -61,7 +61,7 @@ func GenerateSymbol(packageDir, typeName string, dst io.Writer) error {
 }
 
 type symbolSelection struct {
-	typeName     string
+	symbolName   string
 	receiverName string
 	methodName   string
 	isMethod     bool
@@ -69,14 +69,14 @@ type symbolSelection struct {
 	methods      []*ast.FuncDecl
 }
 
-func newSymbolSelection(typeName string) (*symbolSelection, error) {
-	receiverName, methodName, isMethod := strings.Cut(typeName, ".")
+func newSymbolSelection(symbolName string) (*symbolSelection, error) {
+	receiverName, methodName, isMethod := strings.Cut(symbolName, ".")
 	if isMethod && (receiverName == "" || methodName == "" || strings.Contains(methodName, ".")) {
-		return nil, fmt.Errorf("invalid method selector %q", typeName)
+		return nil, fmt.Errorf("invalid method selector %q", symbolName)
 	}
 
 	return &symbolSelection{
-		typeName:     typeName,
+		symbolName:   symbolName,
 		receiverName: receiverName,
 		methodName:   methodName,
 		isMethod:     isMethod,
@@ -97,18 +97,18 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 				typeSpec, ok := spec.(*ast.TypeSpec)
 
 				// Skip if not the type we're looking for
-				if !ok || typeSpec.Name.Name != s.typeName {
+				if !ok || typeSpec.Name.Name != s.symbolName {
 					continue
 				}
 
 				// Must be exported
 				if !typeSpec.Name.IsExported() {
-					return fmt.Errorf("type %s is not exported", s.typeName)
+					return fmt.Errorf("type %s is not exported", s.symbolName)
 				}
 
 				// Must not be declared twice
 				if s.declaration != nil {
-					return fmt.Errorf("type %s is declared more than once in %s", s.typeName, packageDir)
+					return fmt.Errorf("type %s is declared more than once in %s", s.symbolName, packageDir)
 				}
 
 				// Use doc from type or declaration
@@ -130,10 +130,10 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 			if s.isMethod {
 				if d.Recv != nil && receiverTypeName(d) == s.receiverName && d.Name.Name == s.methodName {
 					if !d.Name.IsExported() {
-						return fmt.Errorf("method %s is not exported", s.typeName)
+						return fmt.Errorf("method %s is not exported", s.symbolName)
 					}
 					if s.declaration != nil {
-						return fmt.Errorf("symbol %s is declared more than once in %s", s.typeName, packageDir)
+						return fmt.Errorf("symbol %s is declared more than once in %s", s.symbolName, packageDir)
 					}
 					s.declaration = d
 				}
@@ -141,12 +141,12 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 			}
 
 			// Select a top-level function by name
-			if d.Recv == nil && d.Name.Name == s.typeName {
+			if d.Recv == nil && d.Name.Name == s.symbolName {
 				if !d.Name.IsExported() {
-					return fmt.Errorf("func %s is not exported", s.typeName)
+					return fmt.Errorf("func %s is not exported", s.symbolName)
 				}
 				if s.declaration != nil {
-					return fmt.Errorf("symbol %s is declared more than once in %s", s.typeName, packageDir)
+					return fmt.Errorf("symbol %s is declared more than once in %s", s.symbolName, packageDir)
 				}
 				s.declaration = d
 				continue
@@ -165,7 +165,7 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 
 func (s *symbolSelection) declarations(packageDir string) ([]ast.Decl, error) {
 	if s.declaration == nil {
-		return nil, fmt.Errorf("exported symbol %s not found in %s", s.typeName, packageDir)
+		return nil, fmt.Errorf("exported symbol %s not found in %s", s.symbolName, packageDir)
 	}
 
 	decls := []ast.Decl{s.declaration}
