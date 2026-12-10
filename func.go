@@ -82,3 +82,35 @@ func writeFuncDocs(
 	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, name, paramsJoined)
 	return err
 }
+
+// Returns the type name of the receiver for a method, if any
+func receiverTypeName(decl *ast.FuncDecl) string {
+
+	// No receiver
+	if decl.Recv == nil || len(decl.Recv.List) == 0 {
+		return ""
+	}
+
+	// Get the receiver type
+	receiver := decl.Recv.List[0].Type
+	if pointer, ok := receiver.(*ast.StarExpr); ok {
+		receiver = pointer.X
+	}
+
+	// Handle different receiver types
+	switch receiver := receiver.(type) {
+	case *ast.Ident:
+		return receiver.Name
+	case *ast.IndexExpr:
+		if name, ok := receiver.X.(*ast.Ident); ok {
+			return name.Name
+		}
+	case *ast.IndexListExpr:
+		if name, ok := receiver.X.(*ast.Ident); ok {
+			return name.Name
+		}
+	}
+
+	return ""
+
+}
