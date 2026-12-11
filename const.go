@@ -6,6 +6,8 @@ import (
 	"go/constant"
 	"go/token"
 	"io"
+	"math"
+	"strconv"
 )
 
 // generateConstDocs renders a simple decimal integer constant
@@ -27,16 +29,19 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 		}
 
 		literal, ok := spec.Values[i].(*ast.BasicLit)
-		if !ok || literal.Kind != token.INT {
+		if !ok {
 			continue
 		}
 
-		value := constant.MakeFromLiteral(literal.Value, token.INT, 0)
-		if value.Kind() != constant.Int {
+		luaValue, ok := formatNumericConstant(literal, spec.Type)
+		if !ok {
 			continue
 		}
 
 		luaType := "integer"
+		if literal.Kind == token.FLOAT {
+			luaType = "number"
+		}
 		if spec.Type != nil {
 			luaType = goTypeToLua(spec.Type)
 		}
@@ -45,10 +50,52 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 			return err
 		}
 
-		if _, err := fmt.Fprintf(w, "---@type %s\n%s = %s\n\n", luaType, name.Name, value.ExactString()); err != nil {
+		if _, err := fmt.Fprintf(w, "---@type %s\n%s = %s\n\n", luaType, name.Name, luaValue); err != nil {
 			return err
 		}
 	}
 
 	return nil
+}
+
+// formatNumericConstant converts supported Go numeric literals to Lua syntax
+func formatNumericConstant(literal *ast.BasicLit, declaredType ast.Expr) (string, bool) {
+	if literal.Kind != token.INT && literal.Kind != token.FLOAT {
+		return "", false
+	}
+
+	value := constant.MakeFromLiteral(literal.Value, literal.Kind, 0)
+	if value.Kind() == constant.Unknown {
+		return "", false
+	}
+
+	typeName := ""
+	if ident, ok := declaredType.(*ast.Ident); ok {
+		typeName = ident.Name
+	}
+
+	var number float64
+	switch {
+	case typeName == "float32":
+		rounded, _ := constant.Float32Val(value)
+		number = float64(rounded)
+
+	case typeName == "float64" || (literal.Kind == token.FLOAT && declaredType == nil):
+		number, _ = constant.Float64Val(value)
+
+	case literal.Kind == token.INT:
+		// Preserve the existing behaviour for integer literals
+		return value.ExactString(), true
+
+	default:
+		// Other explicitly typed float literals need type resolution
+		return "", false
+	}
+
+	// Avoid emitting infinity or silently replacing a non-zero value with zero
+	if math.IsInf(number, 0) || (number == 0 && constant.Sign(value) != 0) {
+		return "", false
+	}
+
+	return strconv.FormatFloat(number, 'f', -1, 64), true
 }
