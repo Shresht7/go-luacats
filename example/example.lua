@@ -1,5 +1,9 @@
 ---@meta
 
+--- The ratio of the circumference to the diameter
+---@type number
+Pi = 3.14
+
 --- Sum of two integers
 ---@param a integer
 ---@param b integer
@@ -37,6 +41,7 @@ function Transpose(m) end
 ---@return integer
 function MultiReturn() end
 
+--- TODO: Does not currently generate correct docs for variadic arguments
 --- Sums all numbers in the variadic argument list
 ---@param nums any
 ---@return integer

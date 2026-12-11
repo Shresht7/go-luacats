@@ -2,6 +2,7 @@ package example
 
 import "math"
 
+// The ratio of the circumference to the diameter
 const Pi = 3.14
 
 // Sum of two integers

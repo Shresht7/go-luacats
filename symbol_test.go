@@ -7,6 +7,7 @@ import (
 	"go/build"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -130,6 +131,92 @@ type Point struct{}
 	err := GenerateSymbol(packageDir, "Point", failingWriter{err: writeErr})
 	if !errors.Is(err, writeErr) {
 		t.Fatalf("got error %v, want %v", err, writeErr)
+	}
+}
+
+func TestGenerateSymbolConstants(t *testing.T) {
+	packageDir := t.TempDir()
+	source := `package api
+
+// Grouped values.
+const (
+	// First value.
+	First = 1
+	Second = 2
+	Third, Fourth = 3, 4
+	Fifth, Sixth
+)
+
+const Label = "api"
+const Enabled = true
+`
+
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		symbol string
+		want   string
+	}{
+		{
+			symbol: "First",
+			want:   "---@meta\n\n--- First value.\n---@type integer\nFirst = 1\n\n",
+		},
+		{
+			symbol: "Second",
+			want:   "---@meta\n\n--- Grouped values.\n---@type integer\nSecond = 2\n\n",
+		},
+		{
+			symbol: "Fourth",
+			want:   "---@meta\n\n--- Grouped values.\n---@type integer\nFourth = 4\n\n",
+		},
+		{
+			symbol: "Sixth",
+			want:   "---@meta\n\n--- Grouped values.\n---@type integer\nSixth = 4\n\n",
+		},
+		{
+			symbol: "Label",
+			want:   "---@meta\n\n---@type string\nLabel = \"api\"\n\n",
+		},
+		{
+			symbol: "Enabled",
+			want:   "---@meta\n\n---@type boolean\nEnabled = true\n\n",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.symbol, func(t *testing.T) {
+			var output bytes.Buffer
+			if err := GenerateSymbol(packageDir, test.symbol, &output); err != nil {
+				t.Fatal(err)
+			}
+			if got := output.String(); got != test.want {
+				t.Fatalf("generated output:\n%s\nwant:\n%s", got, test.want)
+			}
+		})
+	}
+}
+
+func TestGenerateSymbolRejectsUnsupportedConstant(t *testing.T) {
+	packageDir := t.TempDir()
+	source := `package api
+
+const Existing = 1
+const Alias = Existing
+`
+
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	err := GenerateSymbol(packageDir, "Alias", &output)
+	if err == nil || !strings.Contains(err.Error(), "constant Alias has an unsupported value") {
+		t.Fatalf("got error %v, want unsupported-constant error", err)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("output should be empty, got %q", output.String())
 	}
 }
 
@@ -383,6 +470,32 @@ func (s Status) String() string {
 		"---@return string\n" +
 		"function Status:String() end\n\n"
 
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateSymbolIotaConstant(t *testing.T) {
+	packageDir := t.TempDir()
+	source := `package api
+
+const (
+	_ = iota
+	MTInfo
+	MTWarning
+)
+`
+
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "MTWarning", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n---@type integer\nMTWarning = 2\n\n"
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
