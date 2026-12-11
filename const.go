@@ -13,7 +13,7 @@ import (
 
 // generateConstDocs renders a simple decimal integer constant
 func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
-	// Inherited values are not handled
+	// Skip declarations without matching names and values
 	if len(spec.Names) != len(spec.Values) {
 		return nil
 	}

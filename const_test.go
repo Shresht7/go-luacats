@@ -142,3 +142,37 @@ func TestGenerateStringConstants(t *testing.T) {
 		})
 	}
 }
+
+func TestGenerateInheritedConstants(t *testing.T) {
+	source := strings.NewReader(`package example
+
+const (
+	first float32 = 0.1
+
+	// Second keeps its own comment.
+	Second
+	Third
+
+	A, B = 2, 0x3
+	C, D
+)
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"--- Second keeps its own comment.\n" +
+		"---@type number\nSecond = 0.10000000149011612\n\n" +
+		"---@type number\nThird = 0.10000000149011612\n\n" +
+		"---@type integer\nA = 2\n\n" +
+		"---@type integer\nB = 3\n\n" +
+		"---@type integer\nC = 2\n\n" +
+		"---@type integer\nD = 3\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}

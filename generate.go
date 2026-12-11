@@ -159,11 +159,24 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 					}
 				}
 			case token.CONST:
+				var previous *ast.ValueSpec
+
 				for _, spec := range d.Specs {
 					valueSpec, ok := spec.(*ast.ValueSpec)
 					if !ok {
 						continue
 					}
+
+					if len(valueSpec.Values) > 0 {
+						previous = valueSpec
+					} else if previous != nil {
+						// Keep this declaration's name and comment, but inherit the previous expression and type
+						inherited := *valueSpec
+						inherited.Values = previous.Values
+						inherited.Type = previous.Type
+						valueSpec = &inherited
+					}
+
 					if err := generateConstDocs(valueSpec, d.Doc, w); err != nil {
 						return err
 					}
