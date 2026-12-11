@@ -582,3 +582,47 @@ type Outer struct {
 		}
 	}
 }
+
+func TestGenerateSymbolEmbeddedInterfaceFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	bases := `package api
+
+type first interface {
+	First()
+}
+
+type second interface {
+	Second()
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "bases.go"), []byte(bases), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	combined := `package api
+
+type Combined interface {
+	first
+	second
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "combined.go"), []byte(combined), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Combined", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"function Combined:First() end",
+		"function Combined:Second() end",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}

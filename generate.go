@@ -141,6 +141,7 @@ func processDecls(
 
 	structs := collectStructTypes(contextDecls)
 	methods := collectMethods(contextDecls)
+	interfaces := collectInterfaceTypes(contextDecls)
 
 	// Write the `---@meta` header
 	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
@@ -161,7 +162,7 @@ func processDecls(
 					if !ok {
 						continue
 					}
-					if err := generateTypeDocs(typeSpec, d.Doc, structs, methods, w); err != nil {
+					if err := generateTypeDocs(typeSpec, d.Doc, structs, methods, interfaces, w); err != nil {
 						return err
 					}
 				}
@@ -189,6 +190,7 @@ func generateTypeDocs(
 	fallbackDoc *ast.CommentGroup,
 	structs map[string]*ast.StructType,
 	methods map[string][]*ast.FuncDecl,
+	interfaces map[string]*ast.InterfaceType,
 	w io.Writer,
 ) error {
 	if !spec.Name.IsExported() {
@@ -205,7 +207,7 @@ func generateTypeDocs(
 		return generateStructDocs(spec.Name.Name, doc, t, structs, methods, w)
 
 	case *ast.InterfaceType:
-		return generateInterfaceDocs(spec.Name.Name, doc, t, w)
+		return generateInterfaceDocs(spec.Name.Name, doc, t, interfaces, w)
 
 	default:
 		return generateAliasDocs(spec.Name.Name, doc, t, w)
@@ -266,4 +268,29 @@ func collectMethods(decls []ast.Decl) map[string][]*ast.FuncDecl {
 	}
 
 	return methods
+}
+
+// collectInterfaceTypes gathers all interface types in the file
+func collectInterfaceTypes(decls []ast.Decl) map[string]*ast.InterfaceType {
+	interfaces := make(map[string]*ast.InterfaceType)
+
+	for _, decl := range decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.TYPE {
+			continue
+		}
+
+		for _, spec := range genDecl.Specs {
+			typeSpec, ok := spec.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+
+			if interfaceType, ok := typeSpec.Type.(*ast.InterfaceType); ok {
+				interfaces[typeSpec.Name.Name] = interfaceType
+			}
+		}
+	}
+
+	return interfaces
 }
