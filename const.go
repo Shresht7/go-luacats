@@ -22,7 +22,7 @@ func resolveConstSpecs(decl *ast.GenDecl) []resolvedConstSpec {
 	var resolved []resolvedConstSpec
 	var previous *ast.ValueSpec
 
-	for i, rawSpec := range decl.Specs {
+	for iotaIndex, rawSpec := range decl.Specs {
 		spec, ok := rawSpec.(*ast.ValueSpec)
 		if !ok {
 			continue
@@ -38,9 +38,30 @@ func resolveConstSpecs(decl *ast.GenDecl) []resolvedConstSpec {
 			candidate = &inherited
 		}
 
+		// Replace direct iota expressions in a copy so we don't mutate another spec
+		var copied bool
+		for i, value := range candidate.Values {
+			ident, ok := value.(*ast.Ident)
+			if !ok || ident.Name != "iota" {
+				continue
+			}
+
+			if !copied {
+				copy := *candidate
+				copy.Values = append([]ast.Expr(nil), candidate.Values...)
+				candidate = &copy
+				copied = true
+			}
+
+			candidate.Values[i] = &ast.BasicLit{
+				Kind:  token.INT,
+				Value: fmt.Sprint(iotaIndex),
+			}
+		}
+
 		resolved = append(resolved, resolvedConstSpec{
 			spec:      candidate,
-			iotaIndex: i,
+			iotaIndex: iotaIndex,
 		})
 	}
 

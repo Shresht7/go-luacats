@@ -474,3 +474,29 @@ func (s Status) String() string {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateSymbolIotaConstant(t *testing.T) {
+	packageDir := t.TempDir()
+	source := `package api
+
+const (
+	_ = iota
+	MTInfo
+	MTWarning
+)
+`
+
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "MTWarning", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n---@type integer\nMTWarning = 2\n\n"
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
