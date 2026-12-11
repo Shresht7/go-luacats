@@ -166,25 +166,8 @@ func (s *symbolSelection) addConstDecl(decl *ast.GenDecl, packageDir string) err
 		return nil
 	}
 
-	var previous *ast.ValueSpec
-
-	for _, spec := range decl.Specs {
-		valueSpec, ok := spec.(*ast.ValueSpec)
-		if !ok {
-			continue
-		}
-
-		candidate := valueSpec
-		if len(valueSpec.Values) > 0 {
-			previous = valueSpec
-		} else if previous != nil {
-			// Inherit expressions and type, but retain this spec's names and docs.
-			inherited := *valueSpec
-			inherited.Values = previous.Values
-			inherited.Type = previous.Type
-			candidate = &inherited
-		}
-
+	for _, resolved := range resolveConstSpecs(decl) {
+		candidate := resolved.spec
 		for i, name := range candidate.Names {
 			if name.Name != s.symbolName {
 				continue

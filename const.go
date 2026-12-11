@@ -11,6 +11,42 @@ import (
 	"strings"
 )
 
+type resolvedConstSpec struct {
+	spec *ast.ValueSpec
+	// iotaIndex is this ConstSpec's position in the declaration.
+	iotaIndex int
+}
+
+// resolveConstSpecs applies inherited values and types to constant specs.
+func resolveConstSpecs(decl *ast.GenDecl) []resolvedConstSpec {
+	var resolved []resolvedConstSpec
+	var previous *ast.ValueSpec
+
+	for i, rawSpec := range decl.Specs {
+		spec, ok := rawSpec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+
+		candidate := spec
+		if len(spec.Values) > 0 {
+			previous = spec
+		} else if previous != nil {
+			inherited := *spec
+			inherited.Values = previous.Values
+			inherited.Type = previous.Type
+			candidate = &inherited
+		}
+
+		resolved = append(resolved, resolvedConstSpec{
+			spec:      candidate,
+			iotaIndex: i,
+		})
+	}
+
+	return resolved
+}
+
 // generateConstDocs writes Lua docs for Go constants
 func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
 	// Skip declarations without matching names and values
