@@ -132,6 +132,55 @@ func GenerateFileFromFile(source, target string) (err error) {
 
 }
 
+type generationContext struct {
+	structs    map[string]*ast.StructType
+	methods    map[string][]*ast.FuncDecl
+	interfaces map[string]*ast.InterfaceType
+}
+
+func collectGenerationContext(decls []ast.Decl) generationContext {
+	context := generationContext{
+		structs:    make(map[string]*ast.StructType),
+		methods:    make(map[string][]*ast.FuncDecl),
+		interfaces: make(map[string]*ast.InterfaceType),
+	}
+
+	for _, decl := range decls {
+		switch decl := decl.(type) {
+
+		case *ast.GenDecl:
+
+			if decl.Tok != token.TYPE {
+				continue
+			}
+
+			for _, spec := range decl.Specs {
+				typeSpec, ok := spec.(*ast.TypeSpec)
+				if !ok {
+					continue
+				}
+
+				switch typ := typeSpec.Type.(type) {
+				case *ast.StructType:
+					context.structs[typeSpec.Name.Name] = typ
+				case *ast.InterfaceType:
+					context.interfaces[typeSpec.Name.Name] = typ
+				}
+			}
+
+		case *ast.FuncDecl:
+			if decl.Recv == nil {
+				continue
+			}
+			if receiver := receiverTypeName(decl); receiver != "" {
+				context.methods[receiver] = append(context.methods[receiver], decl)
+			}
+		}
+
+	}
+	return context
+}
+
 // Renders LuaCATS for decls
 func processDecls(
 	decls []ast.Decl,
@@ -139,9 +188,7 @@ func processDecls(
 	w io.Writer,
 ) error {
 
-	structs := collectStructTypes(contextDecls)
-	methods := collectMethods(contextDecls)
-	interfaces := collectInterfaceTypes(contextDecls)
+	ctx := collectGenerationContext(contextDecls)
 
 	// Write the `---@meta` header
 	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
@@ -162,7 +209,7 @@ func processDecls(
 					if !ok {
 						continue
 					}
-					if err := generateTypeDocs(typeSpec, d.Doc, structs, methods, interfaces, w); err != nil {
+					if err := generateTypeDocs(typeSpec, d.Doc, ctx, w); err != nil {
 						return err
 					}
 				}
@@ -188,9 +235,7 @@ func processDecls(
 func generateTypeDocs(
 	spec *ast.TypeSpec,
 	fallbackDoc *ast.CommentGroup,
-	structs map[string]*ast.StructType,
-	methods map[string][]*ast.FuncDecl,
-	interfaces map[string]*ast.InterfaceType,
+	ctx generationContext,
 	w io.Writer,
 ) error {
 	if !spec.Name.IsExported() {
@@ -204,10 +249,10 @@ func generateTypeDocs(
 
 	switch t := spec.Type.(type) {
 	case *ast.StructType:
-		return generateStructDocs(spec.Name.Name, doc, t, structs, methods, w)
+		return generateStructDocs(spec.Name.Name, doc, t, ctx, w)
 
 	case *ast.InterfaceType:
-		return generateInterfaceDocs(spec.Name.Name, doc, t, interfaces, w)
+		return generateInterfaceDocs(spec.Name.Name, doc, t, ctx, w)
 
 	default:
 		return generateAliasDocs(spec.Name.Name, doc, t, w)
@@ -224,73 +269,4 @@ func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Wr
 	}
 
 	return nil
-}
-
-// collectStructTypes gathers all struct types in the file
-func collectStructTypes(decls []ast.Decl) map[string]*ast.StructType {
-	structs := make(map[string]*ast.StructType)
-
-	for _, decl := range decls {
-		genDecl, ok := decl.(*ast.GenDecl)
-		if !ok || genDecl.Tok != token.TYPE {
-			continue
-		}
-
-		for _, sepc := range genDecl.Specs {
-			typeSpec, ok := sepc.(*ast.TypeSpec)
-			if !ok {
-				continue
-			}
-
-			if structType, ok := typeSpec.Type.(*ast.StructType); ok {
-				structs[typeSpec.Name.Name] = structType
-			}
-		}
-	}
-
-	return structs
-}
-
-// collectMethods gathers methods by receiver type
-func collectMethods(decls []ast.Decl) map[string][]*ast.FuncDecl {
-	methods := make(map[string][]*ast.FuncDecl)
-
-	for _, decl := range decls {
-		funcDecl, ok := decl.(*ast.FuncDecl)
-		if !ok || funcDecl.Recv == nil {
-			continue
-		}
-
-		receiver := receiverTypeName(funcDecl)
-		if receiver != "" {
-			methods[receiver] = append(methods[receiver], funcDecl)
-		}
-	}
-
-	return methods
-}
-
-// collectInterfaceTypes gathers all interface types in the file
-func collectInterfaceTypes(decls []ast.Decl) map[string]*ast.InterfaceType {
-	interfaces := make(map[string]*ast.InterfaceType)
-
-	for _, decl := range decls {
-		genDecl, ok := decl.(*ast.GenDecl)
-		if !ok || genDecl.Tok != token.TYPE {
-			continue
-		}
-
-		for _, spec := range genDecl.Specs {
-			typeSpec, ok := spec.(*ast.TypeSpec)
-			if !ok {
-				continue
-			}
-
-			if interfaceType, ok := typeSpec.Type.(*ast.InterfaceType); ok {
-				interfaces[typeSpec.Name.Name] = interfaceType
-			}
-		}
-	}
-
-	return interfaces
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // generateInterfaceDocs emits an interface and its directly delcared methods
-func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.InterfaceType, interfaces map[string]*ast.InterfaceType, w io.Writer) error {
+func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.InterfaceType, ctx generationContext, w io.Writer) error {
 	// Write interface doc comments
 	if err := writeDocComment(w, doc); err != nil {
 		return err
@@ -17,7 +17,7 @@ func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.Interf
 		return err
 	}
 
-	for _, method := range collectInterfaceMethods(iface, interfaces) {
+	for _, method := range collectInterfaceMethods(iface, ctx.interfaces) {
 		if err := writeFuncDocs(w, method.name, name, method.doc, method.typ); err != nil {
 			return err
 		}

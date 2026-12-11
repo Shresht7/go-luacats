@@ -11,8 +11,7 @@ func generateStructDocs(
 	name string,
 	doc *ast.CommentGroup,
 	structType *ast.StructType,
-	structs map[string]*ast.StructType,
-	methods map[string][]*ast.FuncDecl,
+	ctx generationContext,
 	w io.Writer,
 ) error {
 
@@ -26,7 +25,7 @@ func generateStructDocs(
 		return err
 	}
 
-	for _, field := range collectStructField(structType, structs) {
+	for _, field := range collectStructField(structType, ctx.structs) {
 		// Create ---@field doc for each field
 		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ), fieldDescription(field.doc)); err != nil {
 			return err
@@ -38,7 +37,7 @@ func generateStructDocs(
 	}
 
 	// Write method docs for promoted methods
-	for _, method := range collectPromotedMethods(name, structType, structs, methods) {
+	for _, method := range collectPromotedMethods(name, structType, ctx.structs, ctx.methods) {
 		if err := writeFuncDocs(w, method.Name.Name, name, method.Doc, method.Type); err != nil {
 			return err
 		}
