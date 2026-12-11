@@ -11,7 +11,7 @@ import (
 	"strings"
 )
 
-// generateConstDocs renders a simple decimal integer constant
+// generateConstDocs writes Lua docs for Go constants
 func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
 	// Skip declarations without matching names and values
 	if len(spec.Names) != len(spec.Values) {
@@ -29,44 +29,9 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 			continue
 		}
 
-		var luaValue, luaType string
-
-		switch value := spec.Values[i].(type) {
-		case *ast.BasicLit:
-			if value.Kind == token.STRING {
-				parsed := constant.MakeFromLiteral(value.Value, token.STRING, 0)
-				if parsed.Kind() != constant.String {
-					continue
-				}
-
-				luaValue = quoteLuaString(constant.StringVal(parsed))
-				luaType = "string"
-			} else {
-				var ok bool
-				luaValue, ok = formatNumericConstant(value, spec.Type)
-				if !ok {
-					continue
-				}
-
-				luaType = "integer"
-				if value.Kind == token.FLOAT {
-					luaType = "number"
-				}
-			}
-
-		case *ast.Ident:
-			if value.Name != "true" && value.Name != "false" {
-				continue
-			}
-			luaValue = value.Name
-			luaType = "boolean"
-
-		default:
+		luaValue, luaType, ok := formatConstantValue(spec.Values[i], spec.Type)
+		if !ok {
 			continue
-		}
-
-		if spec.Type != nil {
-			luaType = goTypeToLua(spec.Type)
 		}
 
 		if err := writeDocComment(w, doc); err != nil {
@@ -79,6 +44,49 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 	}
 
 	return nil
+}
+
+// formatConstantValue returns a supported constant's Lua value and type
+func formatConstantValue(expr ast.Expr, declaredType ast.Expr) (luaValue, luaType string, ok bool) {
+	switch value := expr.(type) {
+	case *ast.BasicLit:
+		if value.Kind == token.STRING {
+			parsed := constant.MakeFromLiteral(value.Value, token.STRING, 0)
+			if parsed.Kind() != constant.String {
+				return "", "", false
+			}
+
+			luaValue = quoteLuaString(constant.StringVal(parsed))
+			luaType = "string"
+		} else {
+			luaValue, ok = formatNumericConstant(value, declaredType)
+			if !ok {
+				return "", "", false
+			}
+
+			luaType = "integer"
+			if value.Kind == token.FLOAT {
+				luaType = "number"
+			}
+		}
+
+	case *ast.Ident:
+		if value.Name != "true" && value.Name != "false" {
+			return "", "", false
+		}
+
+		luaValue = value.Name
+		luaType = "boolean"
+
+	default:
+		return "", "", false
+	}
+
+	if declaredType != nil {
+		luaType = goTypeToLua(declaredType)
+	}
+
+	return luaValue, luaType, true
 }
 
 // formatNumericConstant converts supported Go numeric literals to Lua syntax
