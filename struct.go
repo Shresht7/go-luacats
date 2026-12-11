@@ -147,3 +147,65 @@ func collectStructField(
 
 	return fields
 }
+
+// collectPromotedMethods returns methods promoted from embedded structs
+func collectPromotedMethods(
+	structName string,
+	structType *ast.StructType,
+	structs map[string]*ast.StructType,
+	methods map[string][]*ast.FuncDecl,
+) []*ast.FuncDecl {
+
+	// Direct fields and methods both shadow promoted methods with the same name
+	directNames := make(map[string]bool)
+
+	for _, field := range structType.Fields.List {
+		for _, name := range field.Names {
+			if name.IsExported() {
+				directNames[name.Name] = true
+			}
+		}
+	}
+
+	for _, method := range methods[structName] {
+		if method.Name.IsExported() {
+			directNames[method.Name.Name] = true
+		}
+	}
+
+	// Collect exported methods promoted from each directly embedded struct
+	var candidates []*ast.FuncDecl
+	promotedCounts := make(map[string]int)
+
+	for _, field := range structType.Fields.List {
+		if len(field.Names) != 0 {
+			continue
+		}
+
+		embeddedName, ok := embeddedTypeName(field.Type)
+		if !ok || structs[embeddedName] == nil {
+			continue
+		}
+
+		for _, method := range methods[embeddedName] {
+			if !method.Name.IsExported() {
+				continue
+			}
+
+			promotedCounts[method.Name.Name]++
+			candidates = append(candidates, method)
+		}
+	}
+
+	// Keep only methods that aren't shadowed or ambiguous
+	var promoted []*ast.FuncDecl
+	for _, method := range candidates {
+		name := method.Name.Name
+		if directNames[name] || promotedCounts[name] > 1 {
+			continue
+		}
+		promoted = append(promoted, method)
+	}
+
+	return promoted
+}
