@@ -8,6 +8,7 @@ import (
 	"io"
 	"math"
 	"strconv"
+	"strings"
 )
 
 // generateConstDocs renders a simple decimal integer constant
@@ -32,15 +33,25 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 
 		switch value := spec.Values[i].(type) {
 		case *ast.BasicLit:
-			var ok bool
-			luaValue, ok = formatNumericConstant(value, spec.Type)
-			if !ok {
-				continue
-			}
+			if value.Kind == token.STRING {
+				parsed := constant.MakeFromLiteral(value.Value, token.STRING, 0)
+				if parsed.Kind() != constant.String {
+					continue
+				}
 
-			luaType = "integer"
-			if value.Kind == token.FLOAT {
-				luaType = "number"
+				luaValue = quoteLuaString(constant.StringVal(parsed))
+				luaType = "string"
+			} else {
+				var ok bool
+				luaValue, ok = formatNumericConstant(value, spec.Type)
+				if !ok {
+					continue
+				}
+
+				luaType = "integer"
+				if value.Kind == token.FLOAT {
+					luaType = "number"
+				}
 			}
 
 		case *ast.Ident:
@@ -110,4 +121,30 @@ func formatNumericConstant(literal *ast.BasicLit, declaredType ast.Expr) (string
 	}
 
 	return strconv.FormatFloat(number, 'f', -1, 64), true
+}
+
+// quoteLuaString encodes a Go string as a Lua 5.1-compatible string literal.
+func quoteLuaString(value string) string {
+	var result strings.Builder
+	result.WriteByte('"')
+
+	for i := 0; i < len(value); i++ {
+		b := value[i]
+
+		switch {
+		case b == '"' || b == '\\':
+			result.WriteByte('\\')
+			result.WriteByte(b)
+
+		case b < 32 || b >= 127:
+			// Three digits prevent a following digit from joining the escape.
+			fmt.Fprintf(&result, "\\%03d", b)
+
+		default:
+			result.WriteByte(b)
+		}
+	}
+
+	result.WriteByte('"')
+	return result.String()
 }

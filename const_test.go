@@ -87,3 +87,58 @@ const Alias = Enabled
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateStringConstants(t *testing.T) {
+	tests := []struct {
+		name   string
+		source string
+		want   string
+	}{
+		{
+			name:   "plain",
+			source: `const Greeting = "hello"`,
+			want:   `Greeting = "hello"`,
+		},
+		{
+			name:   "escaped newline",
+			source: `const Greeting = "hello\nworld"`,
+			want:   `Greeting = "hello\010world"`,
+		},
+		{
+			name:   "raw string",
+			source: "const Greeting = `hello\nworld`",
+			want:   `Greeting = "hello\010world"`,
+		},
+		{
+			name:   "quote",
+			source: `const Greeting = "say \"hi\""`,
+			want:   `Greeting = "say \"hi\""`,
+		},
+		{
+			name:   "byte followed by digit",
+			source: `const Bytes = "\xff2"`,
+			want:   `Bytes = "\2552"`,
+		},
+		{
+			name:   "unicode",
+			source: `const Greeting = "é"`,
+			want:   `Greeting = "\195\169"`,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			source := strings.NewReader("package example\n" + test.source + "\n")
+
+			var output bytes.Buffer
+			if err := Generate("example.go", source, &output); err != nil {
+				t.Fatal(err)
+			}
+
+			want := "---@meta\n\n---@type string\n" + test.want + "\n\n"
+			if got := output.String(); got != want {
+				t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+			}
+		})
+	}
+}
