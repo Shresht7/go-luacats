@@ -33,7 +33,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 	attachFieldComments(fset, file)
 
 	// Process the AST and write LuaCATS output directly to the destination
-	return processDecls(file.Decls, dst)
+	return processDecls(file.Decls, file.Decls, dst)
 
 }
 
@@ -133,16 +133,14 @@ func GenerateFileFromFile(source, target string) (err error) {
 }
 
 // Renders LuaCATS for decls
-func processDecls(decls []ast.Decl, w io.Writer) error {
-	return processDeclsWithContext(decls, collectStructTypes(decls), collectMethods(decls), w)
-}
-
-func processDeclsWithContext(
+func processDecls(
 	decls []ast.Decl,
-	structs map[string]*ast.StructType,
-	methods map[string][]*ast.FuncDecl,
+	contextDecls []ast.Decl,
 	w io.Writer,
 ) error {
+
+	structs := collectStructTypes(contextDecls)
+	methods := collectMethods(contextDecls)
 
 	// Write the `---@meta` header
 	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
