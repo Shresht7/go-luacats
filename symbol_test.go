@@ -500,3 +500,42 @@ const (
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateSymbolPromotedStructFieldFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	innerSource := `package api
+
+type Inner struct {
+	ID int
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "inner.go"), []byte(innerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	outerSource := `package api
+
+type Outer struct {
+	Inner
+	Name string
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "outer.go"), []byte(outerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Outer", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"---@field Name string\n" +
+		"local Outer = {}\n\n"
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}

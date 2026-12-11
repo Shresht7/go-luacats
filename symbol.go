@@ -39,8 +39,12 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 		return err
 	}
 
-	// Parse package files and add to selection
+	// Parse package files, collect their struct types, and add declarations to the selection.
+	structs := make(map[string]*ast.StructType)
 	if err := parsePackageFiles(packageDir, entries, func(file *ast.File) error {
+		for name, structType := range collectStructTypes(file.Decls) {
+			structs[name] = structType
+		}
 		return selection.addFile(file, packageDir)
 	}); err != nil {
 		return err
@@ -53,7 +57,7 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 	}
 
 	// Generate LuaCATS output directly to the destination
-	if err := processDecls(decls, dst); err != nil {
+	if err := processDeclsWithStructs(decls, structs, dst); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 	return nil

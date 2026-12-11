@@ -134,6 +134,10 @@ func GenerateFileFromFile(source, target string) (err error) {
 
 // Renders LuaCATS for decls
 func processDecls(decls []ast.Decl, w io.Writer) error {
+	return processDeclsWithStructs(decls, collectStructTypes(decls), w)
+}
+
+func processDeclsWithStructs(decls []ast.Decl, structs map[string]*ast.StructType, w io.Writer) error {
 
 	// Write the `---@meta` header
 	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
@@ -154,7 +158,7 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 					if !ok {
 						continue
 					}
-					if err := generateTypeDocs(typeSpec, d.Doc, w); err != nil {
+					if err := generateTypeDocs(typeSpec, d.Doc, structs, w); err != nil {
 						return err
 					}
 				}
@@ -177,7 +181,7 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 
 }
 
-func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
+func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, structs map[string]*ast.StructType, w io.Writer) error {
 	if !spec.Name.IsExported() {
 		return nil
 	}
@@ -189,7 +193,7 @@ func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, w io.Wr
 
 	switch t := spec.Type.(type) {
 	case *ast.StructType:
-		return generateStructDocs(spec.Name.Name, doc, t, w)
+		return generateStructDocs(spec.Name.Name, doc, t, structs, w)
 
 	case *ast.InterfaceType:
 		return generateInterfaceDocs(spec.Name.Name, doc, t, w)
@@ -209,4 +213,28 @@ func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Wr
 	}
 
 	return nil
+}
+
+func collectStructTypes(decls []ast.Decl) map[string]*ast.StructType {
+	structs := make(map[string]*ast.StructType)
+
+	for _, decl := range decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.TYPE {
+			continue
+		}
+
+		for _, sepc := range genDecl.Specs {
+			typeSpec, ok := sepc.(*ast.TypeSpec)
+			if !ok {
+				continue
+			}
+
+			if structType, ok := typeSpec.Type.(*ast.StructType); ok {
+				structs[typeSpec.Name.Name] = structType
+			}
+		}
+	}
+
+	return structs
 }

@@ -7,7 +7,7 @@ import (
 )
 
 // Generate LuaCATS docs for Go structs
-func generateStructDocs(name string, doc *ast.CommentGroup, structType *ast.StructType, w io.Writer) error {
+func generateStructDocs(name string, doc *ast.CommentGroup, structType *ast.StructType, structs map[string]*ast.StructType, w io.Writer) error {
 
 	// Write struct doc comments
 	if err := writeDocComment(w, doc); err != nil {
@@ -19,15 +19,10 @@ func generateStructDocs(name string, doc *ast.CommentGroup, structType *ast.Stru
 		return err
 	}
 
-	for _, field := range structType.Fields.List {
-		// A field can have multiple declarations (e.g. X, Y int)
-		for _, name := range field.Names {
-			if name.IsExported() {
-				// Create ---@field doc for each field
-				if err := writeTypeAnnotation(w, "---@field", name.Name, goTypeToLua(field.Type), fieldDescription(field)); err != nil {
-					return err
-				}
-			}
+	for _, field := range collectStructField(structType, structs) {
+		// Create ---@field doc for each field
+		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ), fieldDescription(field.doc)); err != nil {
+			return err
 		}
 	}
 	// Instantiate the local table so that we can attach methods to it
