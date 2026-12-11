@@ -146,18 +146,27 @@ func processDecls(decls []ast.Decl, w io.Writer) error {
 
 		// Generic Declarations: Types, Structs, Consts, Vars
 		case *ast.GenDecl:
-			// skip non-type declarations
-			if d.Tok != token.TYPE {
-				continue
-			}
 
-			for _, spec := range d.Specs {
-				typeSpec, ok := spec.(*ast.TypeSpec)
-				if !ok {
-					continue
+			switch d.Tok {
+			case token.TYPE:
+				for _, spec := range d.Specs {
+					typeSpec, ok := spec.(*ast.TypeSpec)
+					if !ok {
+						continue
+					}
+					if err := generateTypeDocs(typeSpec, d.Doc, w); err != nil {
+						return err
+					}
 				}
-				if err := generateTypeDocs(typeSpec, d.Doc, w); err != nil {
-					return err
+			case token.CONST:
+				for _, spec := range d.Specs {
+					valueSpec, ok := spec.(*ast.ValueSpec)
+					if !ok {
+						continue
+					}
+					if err := generateConstDocs(valueSpec, d.Doc, w); err != nil {
+						return err
+					}
 				}
 			}
 
