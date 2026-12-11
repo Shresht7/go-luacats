@@ -13,7 +13,7 @@ import (
 )
 
 // GenerateSymbol writes LuaCATS definitions for an exported symbol in packageDir.
-// symbolName may be a type or function name, or a method selector such as "Widget.Save".
+// symbolName may be a type, function, or constant name, or a method selector such as "Widget.Save".
 // When selecting a type, its exported methods are also included.
 // GenerateSymbol does not close dst.
 func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
@@ -33,7 +33,7 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 		return fmt.Errorf("read package directory %s: %w", packageDir, err)
 	}
 
-	// Create a new symbol selection for the type
+	// Create a new symbol selection
 	selection, err := newSymbolSelection(symbolName)
 	if err != nil {
 		return err
@@ -87,34 +87,39 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 	for _, decl := range file.Decls {
 		switch d := decl.(type) {
 
-		// Handle type declarations
+		// Handle type and constant declarations
 		case *ast.GenDecl:
-			if d.Tok != token.TYPE {
-				continue
-			}
-			for _, spec := range d.Specs {
-				typeSpec, ok := spec.(*ast.TypeSpec)
+			switch d.Tok {
+			case token.TYPE:
+				for _, spec := range d.Specs {
+					typeSpec, ok := spec.(*ast.TypeSpec)
 
-				// Skip if not the type we're looking for
-				if !ok || typeSpec.Name.Name != s.symbolName {
-					continue
+					// Skip if not the type we're looking for
+					if !ok || typeSpec.Name.Name != s.symbolName {
+						continue
+					}
+
+					// Must be exported
+					if !typeSpec.Name.IsExported() {
+						return fmt.Errorf("type %s is not exported", s.symbolName)
+					}
+
+					// Must not be declared twice
+					if s.declaration != nil {
+						return fmt.Errorf("type %s is declared more than once in %s", s.symbolName, packageDir)
+					}
+
+					// Save the selected declaration
+					s.declaration = &ast.GenDecl{
+						Doc:   d.Doc,
+						Tok:   d.Tok,
+						Specs: []ast.Spec{typeSpec},
+					}
 				}
 
-				// Must be exported
-				if !typeSpec.Name.IsExported() {
-					return fmt.Errorf("type %s is not exported", s.symbolName)
-				}
-
-				// Must not be declared twice
-				if s.declaration != nil {
-					return fmt.Errorf("type %s is declared more than once in %s", s.symbolName, packageDir)
-				}
-
-				// Save the selected declaration
-				s.declaration = &ast.GenDecl{
-					Doc:   d.Doc,
-					Tok:   d.Tok,
-					Specs: []ast.Spec{typeSpec},
+			case token.CONST:
+				if err := s.addConstDecl(d, packageDir); err != nil {
+					return err
 				}
 			}
 
@@ -150,6 +155,65 @@ func (s *symbolSelection) addFile(file *ast.File, packageDir string) error {
 				s.methods = append(s.methods, d)
 			}
 
+		}
+	}
+
+	return nil
+}
+
+func (s *symbolSelection) addConstDecl(decl *ast.GenDecl, packageDir string) error {
+	if s.isMethod {
+		return nil
+	}
+
+	var previous *ast.ValueSpec
+
+	for _, spec := range decl.Specs {
+		valueSpec, ok := spec.(*ast.ValueSpec)
+		if !ok {
+			continue
+		}
+
+		candidate := valueSpec
+		if len(valueSpec.Values) > 0 {
+			previous = valueSpec
+		} else if previous != nil {
+			// Inherit expressions and type, but retain this spec's names and docs.
+			inherited := *valueSpec
+			inherited.Values = previous.Values
+			inherited.Type = previous.Type
+			candidate = &inherited
+		}
+
+		for i, name := range candidate.Names {
+			if name.Name != s.symbolName {
+				continue
+			}
+			if !name.IsExported() {
+				return fmt.Errorf("constant %s is not exported", s.symbolName)
+			}
+			if s.declaration != nil {
+				return fmt.Errorf("symbol %s is declared more than once in %s", s.symbolName, packageDir)
+			}
+			if i >= len(candidate.Values) {
+				return fmt.Errorf("constant %s has no value", s.symbolName)
+			}
+
+			if _, _, ok := formatConstantValue(candidate.Values[i], candidate.Type); !ok {
+				return fmt.Errorf("constant %s has an unsupported value", s.symbolName)
+			}
+
+			// Narrow a multi-name spec to just the selected constant.
+			selected := *candidate
+			selected.Names = []*ast.Ident{name}
+			selected.Values = []ast.Expr{candidate.Values[i]}
+
+			s.declaration = &ast.GenDecl{
+				Doc:   decl.Doc,
+				Tok:   token.CONST,
+				Specs: []ast.Spec{&selected},
+			}
+			return nil
 		}
 	}
 
