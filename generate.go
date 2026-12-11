@@ -134,10 +134,15 @@ func GenerateFileFromFile(source, target string) (err error) {
 
 // Renders LuaCATS for decls
 func processDecls(decls []ast.Decl, w io.Writer) error {
-	return processDeclsWithStructs(decls, collectStructTypes(decls), w)
+	return processDeclsWithContext(decls, collectStructTypes(decls), collectMethods(decls), w)
 }
 
-func processDeclsWithStructs(decls []ast.Decl, structs map[string]*ast.StructType, w io.Writer) error {
+func processDeclsWithContext(
+	decls []ast.Decl,
+	structs map[string]*ast.StructType,
+	methods map[string][]*ast.FuncDecl,
+	w io.Writer,
+) error {
 
 	// Write the `---@meta` header
 	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
@@ -158,7 +163,7 @@ func processDeclsWithStructs(decls []ast.Decl, structs map[string]*ast.StructTyp
 					if !ok {
 						continue
 					}
-					if err := generateTypeDocs(typeSpec, d.Doc, structs, w); err != nil {
+					if err := generateTypeDocs(typeSpec, d.Doc, structs, methods, w); err != nil {
 						return err
 					}
 				}
@@ -181,7 +186,13 @@ func processDeclsWithStructs(decls []ast.Decl, structs map[string]*ast.StructTyp
 
 }
 
-func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, structs map[string]*ast.StructType, w io.Writer) error {
+func generateTypeDocs(
+	spec *ast.TypeSpec,
+	fallbackDoc *ast.CommentGroup,
+	structs map[string]*ast.StructType,
+	methods map[string][]*ast.FuncDecl,
+	w io.Writer,
+) error {
 	if !spec.Name.IsExported() {
 		return nil
 	}
@@ -193,7 +204,7 @@ func generateTypeDocs(spec *ast.TypeSpec, fallbackDoc *ast.CommentGroup, structs
 
 	switch t := spec.Type.(type) {
 	case *ast.StructType:
-		return generateStructDocs(spec.Name.Name, doc, t, structs, w)
+		return generateStructDocs(spec.Name.Name, doc, t, structs, methods, w)
 
 	case *ast.InterfaceType:
 		return generateInterfaceDocs(spec.Name.Name, doc, t, w)

@@ -7,7 +7,14 @@ import (
 )
 
 // Generate LuaCATS docs for Go structs
-func generateStructDocs(name string, doc *ast.CommentGroup, structType *ast.StructType, structs map[string]*ast.StructType, w io.Writer) error {
+func generateStructDocs(
+	name string,
+	doc *ast.CommentGroup,
+	structType *ast.StructType,
+	structs map[string]*ast.StructType,
+	methods map[string][]*ast.FuncDecl,
+	w io.Writer,
+) error {
 
 	// Write struct doc comments
 	if err := writeDocComment(w, doc); err != nil {
