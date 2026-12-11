@@ -64,3 +64,26 @@ const TooLarge = 1e1000
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateBooleanConstants(t *testing.T) {
+	source := strings.NewReader(`package example
+
+const Enabled = true
+const Disabled bool = false
+const hidden = true
+const Alias = Enabled
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@type boolean\nEnabled = true\n\n" +
+		"---@type boolean\nDisabled = false\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}

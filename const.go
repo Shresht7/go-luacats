@@ -28,20 +28,32 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 			continue
 		}
 
-		literal, ok := spec.Values[i].(*ast.BasicLit)
-		if !ok {
+		var luaValue, luaType string
+
+		switch value := spec.Values[i].(type) {
+		case *ast.BasicLit:
+			var ok bool
+			luaValue, ok = formatNumericConstant(value, spec.Type)
+			if !ok {
+				continue
+			}
+
+			luaType = "integer"
+			if value.Kind == token.FLOAT {
+				luaType = "number"
+			}
+
+		case *ast.Ident:
+			if value.Name != "true" && value.Name != "false" {
+				continue
+			}
+			luaValue = value.Name
+			luaType = "boolean"
+
+		default:
 			continue
 		}
 
-		luaValue, ok := formatNumericConstant(literal, spec.Type)
-		if !ok {
-			continue
-		}
-
-		luaType := "integer"
-		if literal.Kind == token.FLOAT {
-			luaType = "number"
-		}
 		if spec.Type != nil {
 			luaType = goTypeToLua(spec.Type)
 		}
