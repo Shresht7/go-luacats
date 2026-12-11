@@ -32,6 +32,22 @@ function IntSeq() end
 
 ---@alias ServerState integer
 
+--- TODO: Add support for enums
+---@type ServerState
+StateIdle = 0
+
+--- TODO: Add support for enums
+---@type ServerState
+StateConnected = 1
+
+--- TODO: Add support for enums
+---@type ServerState
+StateError = 2
+
+--- TODO: Add support for enums
+---@type ServerState
+StateRetrying = 3
+
 ---@return string
 function ServerState:String() end
 

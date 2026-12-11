@@ -5,8 +5,11 @@ Generate [LuaCATS][LuaCATS] (_Lua Comments and Type System_) docstrings from [Go
 Uses Go's built-in `go/parser` and `go/ast` packages to read Go source code and extract type definitions and output formatted LuaCATS definitions.
 
 > [!IMPORTANT]
-> Currently, the generator emits annotations for exported `functions` and `methods`, exported `struct` types, and exported `struct fields`. 
-> Other declarations are effectively ignored at this moment.
+> The generator supports exported functions and methods, structs and their exported
+> fields, interfaces and their directly declared exported methods, other type
+> declarations, and supported constant literals. Constant support currently includes
+> integer, floating-point, boolean, and string literals, plus bare `iota` values.
+> Other declarations and unsupported constant expressions are not generated.
 
 For a Go source file:
 
@@ -95,11 +98,15 @@ If no `target` is provided, generated LuaCATS definitions are written to `stdout
 
 If `target` is provided:
 - For a Go file, `target` is the output `.lua` file
-- For a directory, `target` is the output directory; one `.lua` file per `.go` source file.
+- For a directory, `target` is the output directory; one `.lua` file per eligible `.go` source file.
 
-With `--symbol`, `source` is the Go module root and `target` is required. Each selector uses a package path relative to `source`
-followed by a type name (e.g., `pkg.Type`). Repeat `--symbol` to select multiple types. The output directory mirrors the package paths, with
-one `.lua` file per selected type. `--symbol` can appear before or after positional arguments.
+With `--symbol`, `source` is the Go module root and `target` is required. Each
+selector uses a package path relative to `source` followed by an exported type,
+function, or constant name (e.g., `pkg.Type`), or a method selector
+(e.g., `pkg.Type:Method`). Repeat `--symbol` to select multiple symbols. Selecting
+a type also includes its exported methods. The output directory mirrors the package
+paths, with one `.lua` file per selected symbol. `--symbol` can appear before or
+after positional arguments.
 
 ```sh
 go-luacats path/to/file.go

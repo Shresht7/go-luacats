@@ -149,10 +149,11 @@ Generate LuaCATS definitions from a Go source file or directory.
 Use - as source to read Go source from stdin. Useful when combined with go doc -src
 
 With no target, output is written to stdout.
-With a target, a source file generates one Lua file; a directory generates one Lua file per Go file.
+With a target, a source file generates one Lua file; a directory generates one Lua file per eligible Go file.
 
 With --symbol, source is a Go module root and target is a required output directory.
-Repeat --symbol to generate multiple selected structs and their exported methods.
+Repeat --symbol to select exported types, functions, constants, or methods.
+Selecting a type also includes its exported methods.
 
 Caution: Existing output files are overwritten.
 `, getUsage())
