@@ -418,3 +418,37 @@ type Outer struct {
 		t.Fatalf("generated output:\n%swant:\n%s", got, want)
 	}
 }
+
+func TestGeneratePromotedStructMethods(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type inner struct{}
+
+// Value returns an integer.
+func (inner) Value() int {
+	return 0
+}
+
+// Pointer does nothing.
+func (*inner) Pointer() {}
+
+type Outer struct {
+	inner
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"--- Value returns an integer.\n---@return integer\nfunction Outer:Value() end\n\n",
+		"--- Pointer does nothing.\nfunction Outer:Pointer() end\n\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}

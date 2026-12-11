@@ -539,3 +539,46 @@ type Outer struct {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateSymbolPromotedStructMethodsFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	innerSource := `package api
+
+type inner struct{}
+
+func (inner) Value() int {
+	return 0
+}
+
+func (*inner) Pointer() {}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "inner.go"), []byte(innerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	outerSource := `package api
+
+type Outer struct {
+	inner
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "outer.go"), []byte(outerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Outer", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"function Outer:Value() end",
+		"function Outer:Pointer() end",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}

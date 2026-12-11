@@ -37,6 +37,13 @@ func generateStructDocs(
 		return err
 	}
 
+	// Write method docs for promoted methods
+	for _, method := range collectPromotedMethods(name, structType, structs, methods) {
+		if err := writeFuncDocs(w, method.Name.Name, name, method.Doc, method.Type); err != nil {
+			return err
+		}
+	}
+
 	return nil
 }
 
