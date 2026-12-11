@@ -372,3 +372,49 @@ type Notifier interface {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGeneratePromotedStructFields(t *testing.T) {
+	source := strings.NewReader(`package example
+	
+type inner struct {
+	ID 		int
+	Name 	string
+}
+
+type pointerInner struct {
+	Enabled bool
+}
+
+type left struct {
+	Clash int
+}
+
+type right struct {
+	Clash string
+}
+
+type Outer struct {
+	inner
+	*pointerInner
+	Name bool
+	left
+	right
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"---@field Enabled boolean\n" +
+		"---@field Name boolean\n" +
+		"local Outer = {}\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%swant:\n%s", got, want)
+	}
+}
