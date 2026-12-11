@@ -215,6 +215,7 @@ func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Wr
 	return nil
 }
 
+// collectStructTypes gathers all struct types in the file
 func collectStructTypes(decls []ast.Decl) map[string]*ast.StructType {
 	structs := make(map[string]*ast.StructType)
 
@@ -237,4 +238,23 @@ func collectStructTypes(decls []ast.Decl) map[string]*ast.StructType {
 	}
 
 	return structs
+}
+
+// collectMethods gathers methods by receiver type
+func collectMethods(decls []ast.Decl) map[string][]*ast.FuncDecl {
+	methods := make(map[string][]*ast.FuncDecl)
+
+	for _, decl := range decls {
+		funcDecl, ok := decl.(*ast.FuncDecl)
+		if !ok || funcDecl.Recv == nil {
+			continue
+		}
+
+		receiver := receiverTypeName(funcDecl)
+		if receiver != "" {
+			methods[receiver] = append(methods[receiver], funcDecl)
+		}
+	}
+
+	return methods
 }
