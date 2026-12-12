@@ -39,6 +39,7 @@ func TestGoTypeToLua(t *testing.T) {
 		{"func()", "fun()"},
 		{"func(string, *Buffer) error", "fun(arg1: string, arg2: Buffer): any"},
 		{"func() *Buffer", "fun(): Buffer"},
+		{"func(string, ...int) bool", "fun(arg1: string, ...: integer): boolean"},
 	}
 
 	for _, test := range tests {

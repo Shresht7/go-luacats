@@ -67,6 +67,12 @@ func funcTypeToLua(t *ast.FuncType) string {
 	if t.Params != nil {
 		for _, param := range t.Params.List {
 
+			// Handle Variadic Parameters (...)
+			if variadic, ok := param.Type.(*ast.Ellipsis); ok {
+				params = append(params, "...: "+goTypeToLua(variadic.Elt))
+				continue
+			}
+
 			// Determine parameter's Lua type
 			luaType := goTypeToLua(param.Type)
 
