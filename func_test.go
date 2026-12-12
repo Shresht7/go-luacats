@@ -7,40 +7,42 @@ import (
 )
 
 func TestGenerateFunctionAnnotations(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-// Adds two values.
-func Add(a, b int) int {
-	return a + b
-}
+		// Adds two values.
+		func Add(a, b int) int {
+			return a + b
+		}
 
-// Moves the point.
-func (p *Point) Move(dx int) (ok bool) {
-	return true
-}
+		// Moves the point.
+		func (p *Point) Move(dx int) (ok bool) {
+			return true
+		}
 
-func hidden() {}
-`)
+		func hidden() {}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("point.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Adds two values.
----@param a integer
----@param b integer
----@return integer
-function Add(a, b) end
+		--- Adds two values.
+		---@param a integer
+		---@param b integer
+		---@return integer
+		function Add(a, b) end
 
---- Moves the point.
----@param dx integer
----@return boolean ok
-function Point:Move(dx) end
+		--- Moves the point.
+		---@param dx integer
+		---@return boolean ok
+		function Point:Move(dx) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -48,25 +50,27 @@ function Point:Move(dx) end
 }
 
 func TestGenerateUnnamedParameters(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-// Accepts values without Go parameter names.
-func Consume(int, string) {}
-`)
+		// Accepts values without Go parameter names.
+		func Consume(int, string) {}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Accepts values without Go parameter names.
----@param arg1 integer
----@param arg2 string
-function Consume(arg1, arg2) end
+		--- Accepts values without Go parameter names.
+		---@param arg1 integer
+		---@param arg2 string
+		function Consume(arg1, arg2) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -74,16 +78,17 @@ function Consume(arg1, arg2) end
 }
 
 func TestGenerateFunctionTypeAnnotations(t *testing.T) {
-	source := strings.NewReader(`package example
-	
-func Register(callback func(string, *Buffer) error) {}
+	source := strings.NewReader(heredoc(`
+		package example
 
-func RegisterWithResult(callback func(string) (bool, error)) {}
+		func Register(callback func(string, *Buffer) error) {}
 
-func MakePredicate() func (*Buffer) bool {
-	return nil
-}
-`)
+		func RegisterWithResult(callback func(string) (bool, error)) {}
+
+		func MakePredicate() func (*Buffer) bool {
+			return nil
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
@@ -103,27 +108,29 @@ func MakePredicate() func (*Buffer) bool {
 }
 
 func TestGenerateVariadicAndCallbackFunctionTypes(t *testing.T) {
-	source := strings.NewReader(`package example
-	
-func Print(nums ...int) {}
+	source := strings.NewReader(heredoc(`
+		package example
 
-func Register(callback func(...int) bool) {}	
-`)
+		func Print(nums ...int) {}
+
+		func Register(callback func(...int) bool) {}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@param ... integer
-function Print(...) end
+		---@param ... integer
+		function Print(...) end
 
----@param callback fun(...: integer): boolean
-function Register(callback) end
+		---@param callback fun(...: integer): boolean
+		function Register(callback) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)

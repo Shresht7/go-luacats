@@ -7,29 +7,31 @@ import (
 )
 
 func TestGenerateStructAnnotations(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-// Point represents a position.
-type Point struct {
-	X, Y int
-	hidden string
-}
-`)
+		// Point represents a position.
+		type Point struct {
+			X, Y int
+			hidden string
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("point.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Point represents a position.
----@class Point
----@field X integer
----@field Y integer
-local Point = {}
+		--- Point represents a position.
+		---@class Point
+		---@field X integer
+		---@field Y integer
+		local Point = {}
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -37,34 +39,36 @@ local Point = {}
 }
 
 func TestGenerateFieldAndParameterDescriptions(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Point struct {
-	// Horizontal coordinate.
-	X int
-}
+		type Point struct {
+			// Horizontal coordinate.
+			X int
+		}
 
-func Translate(
-	// Horizontal distance.
-	dx int,
-) {}
-`)
+		func Translate(
+			// Horizontal distance.
+			dx int,
+		) {}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("point.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Point
----@field X integer Horizontal coordinate.
-local Point = {}
+		---@class Point
+		---@field X integer Horizontal coordinate.
+		local Point = {}
 
----@param dx integer Horizontal distance.
-function Translate(dx) end
+		---@param dx integer Horizontal distance.
+		function Translate(dx) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -72,36 +76,38 @@ function Translate(dx) end
 }
 
 func TestGenerateMultilineFieldAndParameterDescriptions(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Point struct {
-	// Horizontal
-	// coordinate.
-	X int
-}
+		type Point struct {
+			// Horizontal
+			// coordinate.
+			X int
+		}
 
-func Translate(
-	// Horizontal
-	// distance.
-	dx int,
-) {}
-`)
+		func Translate(
+			// Horizontal
+			// distance.
+			dx int,
+		) {}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("point.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Point
----@field X integer Horizontal coordinate.
-local Point = {}
+		---@class Point
+		---@field X integer Horizontal coordinate.
+		local Point = {}
 
----@param dx integer Horizontal distance.
-function Translate(dx) end
+		---@param dx integer Horizontal distance.
+		function Translate(dx) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -109,36 +115,38 @@ function Translate(dx) end
 }
 
 func TestGenerateInterfacesAndAliases(t *testing.T) {
-	source := strings.NewReader(`package api
+	source := strings.NewReader(heredoc(`
+		package api
 
-// Status is a state.
-type Status int
+		// Status is a state.
+		type Status int
 
-// Notifier sends notifications.
-type Notifier interface {
-	Notify(message string) bool
-}
-`)
+		// Notifier sends notifications.
+		type Notifier interface {
+			Notify(message string) bool
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("api.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Status is a state.
----@alias Status integer
+		--- Status is a state.
+		---@alias Status integer
 
---- Notifier sends notifications.
----@class Notifier
-local Notifier = {}
+		--- Notifier sends notifications.
+		---@class Notifier
+		local Notifier = {}
 
----@param message string
----@return boolean
-function Notifier:Notify(message) end
+		---@param message string
+		---@return boolean
+		function Notifier:Notify(message) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -146,48 +154,50 @@ function Notifier:Notify(message) end
 }
 
 func TestGeneratePromotedStructFields(t *testing.T) {
-	source := strings.NewReader(`package example
-	
-type inner struct {
-	ID 		int
-	Name 	string
-}
+	source := strings.NewReader(heredoc(`
+		package example
 
-type pointerInner struct {
-	Enabled bool
-}
+		type inner struct {
+			ID 		int
+			Name 	string
+		}
 
-type left struct {
-	Clash int
-}
+		type pointerInner struct {
+			Enabled bool
+		}
 
-type right struct {
-	Clash string
-}
+		type left struct {
+			Clash int
+		}
 
-type Outer struct {
-	inner
-	*pointerInner
-	Name bool
-	left
-	right
-}
-`)
+		type right struct {
+			Clash string
+		}
+
+		type Outer struct {
+			inner
+			*pointerInner
+			Name bool
+			left
+			right
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Outer
----@field ID integer
----@field Enabled boolean
----@field Name boolean
-local Outer = {}
+		---@class Outer
+		---@field ID integer
+		---@field Enabled boolean
+		---@field Name boolean
+		local Outer = {}
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%swant:\n%s", got, want)
@@ -195,22 +205,23 @@ local Outer = {}
 }
 
 func TestGeneratePromotedStructMethods(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type inner struct{}
+		type inner struct{}
 
-// Value returns an integer.
-func (inner) Value() int {
-	return 0
-}
+		// Value returns an integer.
+		func (inner) Value() int {
+			return 0
+		}
 
-// Pointer does nothing.
-func (*inner) Pointer() {}
+		// Pointer does nothing.
+		func (*inner) Pointer() {}
 
-type Outer struct {
-	inner
-}
-`)
+		type Outer struct {
+			inner
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
@@ -219,15 +230,17 @@ type Outer struct {
 
 	got := output.String()
 	for _, want := range []string{
-		`--- Value returns an integer.
----@return integer
-function Outer:Value() end
+		heredoc(`
+			--- Value returns an integer.
+			---@return integer
+			function Outer:Value() end
 
-`,
-		`--- Pointer does nothing.
-function Outer:Pointer() end
+		`),
+		heredoc(`
+			--- Pointer does nothing.
+			function Outer:Pointer() end
 
-`,
+		`),
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("generated output does not contain %q:\n%s", want, got)
@@ -236,23 +249,24 @@ function Outer:Pointer() end
 }
 
 func TestGenerateEmbeddedInterfaceMethods(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type first interface {
-	First() int
-	Shared()
-}
+		type first interface {
+			First() int
+			Shared()
+		}
 
-type second interface {
-	Second() string
-	Shared()
-}
+		type second interface {
+			Second() string
+			Shared()
+		}
 
-type Combined interface {
-	first
-	second
-}
-`)
+		type Combined interface {
+			first
+			second
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
@@ -276,21 +290,22 @@ type Combined interface {
 }
 
 func TestGenerateEmbeddedFieldMethodConflict(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type innerField struct {
-	Run string
-}
+		type innerField struct {
+			Run string
+		}
 
-type innerMethod struct{}
+		type innerMethod struct{}
 
-func (innerMethod) Run() {}
+		func (innerMethod) Run() {}
 
-type Outer struct {
-	innerField
-	innerMethod
-}
-`)
+		type Outer struct {
+			innerField
+			innerMethod
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
@@ -307,35 +322,37 @@ type Outer struct {
 }
 
 func TestGenerateNestedPromotedStructFields(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type inner struct {
-	ID int
-}
+		type inner struct {
+			ID int
+		}
 
-type middle struct {
-	inner
-}
+		type middle struct {
+			inner
+		}
 
-type Outer struct {
-	middle
-	Name string
-}
-`)
+		type Outer struct {
+			middle
+			Name string
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Outer
----@field ID integer
----@field Name string
-local Outer = {}
+		---@class Outer
+		---@field ID integer
+		---@field Name string
+		local Outer = {}
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -343,44 +360,46 @@ local Outer = {}
 }
 
 func TestGenerateNestedPromotedMethods(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type A struct{}
+		type A struct{}
 
-func (A) Ping() {}
+		func (A) Ping() {}
 
-type B struct {
-	A
-}
+		type B struct {
+			A
+		}
 
-type C struct {
-	B
-}
-`)
+		type C struct {
+			B
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class A
-local A = {}
+		---@class A
+		local A = {}
 
-function A:Ping() end
+		function A:Ping() end
 
----@class B
-local B = {}
+		---@class B
+		local B = {}
 
-function B:Ping() end
+		function B:Ping() end
 
----@class C
-local C = {}
+		---@class C
+		local C = {}
 
-function C:Ping() end
+		function C:Ping() end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -388,50 +407,52 @@ function C:Ping() end
 }
 
 func TestGeneratePromotedFieldShallowerDepthWins(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Deep struct {
-	ID string
-}
+		type Deep struct {
+			ID string
+		}
 
-type Mid struct {
-	Deep
-}
+		type Mid struct {
+			Deep
+		}
 
-type Shallow struct {
-	ID int
-}
+		type Shallow struct {
+			ID int
+		}
 
-type Outer struct {
-	Mid
-	Shallow
-}
-`)
+		type Outer struct {
+			Mid
+			Shallow
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Deep
----@field ID string
-local Deep = {}
+		---@class Deep
+		---@field ID string
+		local Deep = {}
 
----@class Mid
----@field ID string
-local Mid = {}
+		---@class Mid
+		---@field ID string
+		local Mid = {}
 
----@class Shallow
----@field ID integer
-local Shallow = {}
+		---@class Shallow
+		---@field ID integer
+		local Shallow = {}
 
----@class Outer
----@field ID integer
-local Outer = {}
+		---@class Outer
+		---@field ID integer
+		local Outer = {}
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -439,30 +460,31 @@ local Outer = {}
 }
 
 func TestGenerateAmbiguousPromotedFieldBlocksDeeper(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Deep struct {
-	ID int
-}
+		type Deep struct {
+			ID int
+		}
 
-type Mid struct {
-	Deep
-}
+		type Mid struct {
+			Deep
+		}
 
-type Left struct {
-	ID int
-}
+		type Left struct {
+			ID int
+		}
 
-type Right struct {
-	ID int
-}
+		type Right struct {
+			ID int
+		}
 
-type Outer struct {
-	Mid
-	Left
-	Right
-}
-`)
+		type Outer struct {
+			Mid
+			Left
+			Right
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
@@ -477,26 +499,28 @@ type Outer struct {
 }
 
 func TestGenerateEmbeddedCycleIsSafe(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Node struct {
-	*Node
-	Value int
-}
-`)
+		type Node struct {
+			*Node
+			Value int
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Node
----@field Value integer
-local Node = {}
+		---@class Node
+		---@field Value integer
+		local Node = {}
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -504,29 +528,30 @@ local Node = {}
 }
 
 func TestGenerateNestedEmbeddedFieldMethodConflict(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type A struct {
-	Run int
-}
+		type A struct {
+			Run int
+		}
 
-type B struct{}
+		type B struct{}
 
-func (B) Run() {}
+		func (B) Run() {}
 
-type MidA struct {
-	A
-}
+		type MidA struct {
+			A
+		}
 
-type MidB struct {
-	B
-}
+		type MidB struct {
+			B
+		}
 
-type Outer struct {
-	MidA
-	MidB
-}
-`)
+		type Outer struct {
+			MidA
+			MidB
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("example.go", source, &output); err != nil {

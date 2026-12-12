@@ -10,27 +10,29 @@ import (
 )
 
 func TestGenerate(t *testing.T) {
-	source := strings.NewReader(`package example
+	source := strings.NewReader(heredoc(`
+		package example
 
-type Point struct {
-	X int
-	Y int
-}
-`)
+		type Point struct {
+			X int
+			Y int
+		}
+	`))
 
 	var output bytes.Buffer
 	if err := Generate("point.go", source, &output); err != nil {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Point
----@field X integer
----@field Y integer
-local Point = {}
+		---@class Point
+		---@field X integer
+		---@field Y integer
+		local Point = {}
 
-`
+	`)
 
 	if output.String() != want {
 		t.Fatalf("got %q, want %q", output.String(), want)

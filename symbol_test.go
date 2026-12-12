@@ -51,18 +51,19 @@ func helper() {}
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Point represents a position.
----@class Point
----@field X integer
-local Point = {}
+		--- Point represents a position.
+		---@class Point
+		---@field X integer
+		local Point = {}
 
---- Move shifts the point.
----@param dx integer
-function Point:Move(dx) end
+		--- Move shifts the point.
+		---@param dx integer
+		function Point:Move(dx) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -88,14 +89,15 @@ func TestGenerateSymbolRespectsBuildConstraints(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Point
-local Point = {}
+		---@class Point
+		local Point = {}
 
-function Point:Move() end
+		function Point:Move() end
 
-`
+	`)
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
@@ -256,14 +258,15 @@ func (w *Widget) Double(x int) int {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Double doubles a value.
----@param x integer
----@return integer
-function Double(x) end
+		--- Double doubles a value.
+		---@param x integer
+		---@return integer
+		function Double(x) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -300,14 +303,15 @@ func (o *Other) Save (path string) error {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Save stores the widget
----@param path string
----@return any
-function Widget:Save(path) end
+		--- Save stores the widget
+		---@param path string
+		---@return any
+		function Widget:Save(path) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -317,7 +321,7 @@ function Widget:Save(path) end
 func TestGenerateSymbolInterface(t *testing.T) {
 	packageDir := t.TempDir()
 	source := `package api
-	
+
 // Notifier sends messages
 type Notifier interface {
 	Notify(message string) bool
@@ -334,17 +338,18 @@ type Notifier interface {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Notifier sends messages
----@class Notifier
-local Notifier = {}
+		--- Notifier sends messages
+		---@class Notifier
+		local Notifier = {}
 
----@param message string
----@return boolean
-function Notifier:Notify(message) end
+		---@param message string
+		---@return boolean
+		function Notifier:Notify(message) end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -354,7 +359,7 @@ function Notifier:Notify(message) end
 func TestGenerateSymbolTypeAlias(t *testing.T) {
 	packageDir := t.TempDir()
 	source := `package api
-	
+
 // Status describes the current state
 type Status int
 `
@@ -368,12 +373,13 @@ type Status int
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Status describes the current state
----@alias Status integer
+		--- Status describes the current state
+		---@alias Status integer
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -427,7 +433,7 @@ type (
 func TestGenerateSymbolCompositeTypeAliases(t *testing.T) {
 	packageDir := t.TempDir()
 	source := `package api
-	
+
 type Names []string
 type Lookup map[string]int
 `
@@ -484,16 +490,17 @@ func (s Status) String() string {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
---- Status represents a status code.
----@alias Status integer
+		--- Status represents a status code.
+		---@alias Status integer
 
---- String formats the status.
----@return string
-function Status:String() end
+		--- String formats the status.
+		---@return string
+		function Status:String() end
 
-`
+	`)
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -555,14 +562,15 @@ type Outer struct {
 		t.Fatal(err)
 	}
 
-	want := `---@meta
+	want := heredoc(`
+		---@meta
 
----@class Outer
----@field ID integer
----@field Name string
-local Outer = {}
+		---@class Outer
+		---@field ID integer
+		---@field Name string
+		local Outer = {}
 
-`
+	`)
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}

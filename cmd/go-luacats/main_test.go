@@ -89,11 +89,16 @@ func TestRunWritersDirectoryToStdoutByDefault(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Alpha\n" +
-		"local Alpha = {}\n\n" +
-		"---@class Beta\n" +
-		"local Beta = {}\n\n"
+	want := heredoc(`
+		---@meta
+
+		---@class Alpha
+		local Alpha = {}
+
+		---@class Beta
+		local Beta = {}
+
+	`)
 
 	if got := stdout.String(); got != want {
 		t.Errorf("stdout: got %q, want %q", got, want)
