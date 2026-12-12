@@ -492,3 +492,29 @@ type Combined interface {
 		t.Errorf("got %d Combined:Shared definitions, want 1", count)
 	}
 }
+
+func TestGenerateFunctionTypeAnnotations(t *testing.T) {
+	source := strings.NewReader(`package example
+	
+func Register(callback func(string, *Buffer) error) {}
+
+func MakePredicate() func (*Buffer) bool {
+	return nil
+}	
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"---@param callback fun(arg1: string, arg2: Buffer): any",
+		"---@return fun(arg1: Buffer): boolean",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q", want)
+		}
+	}
+}
