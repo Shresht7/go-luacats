@@ -23,11 +23,14 @@ type Point struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Point\n" +
-		"---@field X integer\n" +
-		"---@field Y integer\n" +
-		"local Point = {}\n\n"
+	want := `---@meta
+
+---@class Point
+---@field X integer
+---@field Y integer
+local Point = {}
+
+`
 
 	if output.String() != want {
 		t.Fatalf("got %q, want %q", output.String(), want)
@@ -189,4 +192,3 @@ func TestGenerateFileFromFileRejectsHardLink(t *testing.T) {
 		t.Fatalf("source changed: %q", got)
 	}
 }
-

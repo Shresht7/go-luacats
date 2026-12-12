@@ -27,16 +27,20 @@ func hidden() {}
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"--- Adds two values.\n" +
-		"---@param a integer\n" +
-		"---@param b integer\n" +
-		"---@return integer\n" +
-		"function Add(a, b) end\n\n" +
-		"--- Moves the point.\n" +
-		"---@param dx integer\n" +
-		"---@return boolean ok\n" +
-		"function Point:Move(dx) end\n\n"
+	want := `---@meta
+
+--- Adds two values.
+---@param a integer
+---@param b integer
+---@return integer
+function Add(a, b) end
+
+--- Moves the point.
+---@param dx integer
+---@return boolean ok
+function Point:Move(dx) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -55,11 +59,14 @@ func Consume(int, string) {}
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"--- Accepts values without Go parameter names.\n" +
-		"---@param arg1 integer\n" +
-		"---@param arg2 string\n" +
-		"function Consume(arg1, arg2) end\n\n"
+	want := `---@meta
+
+--- Accepts values without Go parameter names.
+---@param arg1 integer
+---@param arg2 string
+function Consume(arg1, arg2) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -108,11 +115,15 @@ func Register(callback func(...int) bool) {}
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@param ... integer\n" +
-		"function Print(...) end\n\n" +
-		"---@param callback fun(...: integer): boolean\n" +
-		"function Register(callback) end\n\n"
+	want := `---@meta
+
+---@param ... integer
+function Print(...) end
+
+---@param callback fun(...: integer): boolean
+function Register(callback) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)

@@ -21,12 +21,15 @@ type Point struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"--- Point represents a position.\n" +
-		"---@class Point\n" +
-		"---@field X integer\n" +
-		"---@field Y integer\n" +
-		"local Point = {}\n\n"
+	want := `---@meta
+
+--- Point represents a position.
+---@class Point
+---@field X integer
+---@field Y integer
+local Point = {}
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -52,12 +55,16 @@ func Translate(
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Point\n" +
-		"---@field X integer Horizontal coordinate.\n" +
-		"local Point = {}\n\n" +
-		"---@param dx integer Horizontal distance.\n" +
-		"function Translate(dx) end\n\n"
+	want := `---@meta
+
+---@class Point
+---@field X integer Horizontal coordinate.
+local Point = {}
+
+---@param dx integer Horizontal distance.
+function Translate(dx) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -85,12 +92,16 @@ func Translate(
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Point\n" +
-		"---@field X integer Horizontal coordinate.\n" +
-		"local Point = {}\n\n" +
-		"---@param dx integer Horizontal distance.\n" +
-		"function Translate(dx) end\n\n"
+	want := `---@meta
+
+---@class Point
+---@field X integer Horizontal coordinate.
+local Point = {}
+
+---@param dx integer Horizontal distance.
+function Translate(dx) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -114,15 +125,20 @@ type Notifier interface {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"--- Status is a state.\n" +
-		"---@alias Status integer\n\n" +
-		"--- Notifier sends notifications.\n" +
-		"---@class Notifier\n" +
-		"local Notifier = {}\n\n" +
-		"---@param message string\n" +
-		"---@return boolean\n" +
-		"function Notifier:Notify(message) end\n\n"
+	want := `---@meta
+
+--- Status is a state.
+---@alias Status integer
+
+--- Notifier sends notifications.
+---@class Notifier
+local Notifier = {}
+
+---@param message string
+---@return boolean
+function Notifier:Notify(message) end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -163,12 +179,15 @@ type Outer struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Outer\n" +
-		"---@field ID integer\n" +
-		"---@field Enabled boolean\n" +
-		"---@field Name boolean\n" +
-		"local Outer = {}\n\n"
+	want := `---@meta
+
+---@class Outer
+---@field ID integer
+---@field Enabled boolean
+---@field Name boolean
+local Outer = {}
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%swant:\n%s", got, want)
@@ -200,8 +219,15 @@ type Outer struct {
 
 	got := output.String()
 	for _, want := range []string{
-		"--- Value returns an integer.\n---@return integer\nfunction Outer:Value() end\n\n",
-		"--- Pointer does nothing.\nfunction Outer:Pointer() end\n\n",
+		`--- Value returns an integer.
+---@return integer
+function Outer:Value() end
+
+`,
+		`--- Pointer does nothing.
+function Outer:Pointer() end
+
+`,
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("generated output does not contain %q:\n%s", want, got)
@@ -302,11 +328,14 @@ type Outer struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Outer\n" +
-		"---@field ID integer\n" +
-		"---@field Name string\n" +
-		"local Outer = {}\n\n"
+	want := `---@meta
+
+---@class Outer
+---@field ID integer
+---@field Name string
+local Outer = {}
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -334,16 +363,24 @@ type C struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class A\n" +
-		"local A = {}\n\n" +
-		"function A:Ping() end\n\n" +
-		"---@class B\n" +
-		"local B = {}\n\n" +
-		"function B:Ping() end\n\n" +
-		"---@class C\n" +
-		"local C = {}\n\n" +
-		"function C:Ping() end\n\n"
+	want := `---@meta
+
+---@class A
+local A = {}
+
+function A:Ping() end
+
+---@class B
+local B = {}
+
+function B:Ping() end
+
+---@class C
+local C = {}
+
+function C:Ping() end
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -376,19 +413,25 @@ type Outer struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Deep\n" +
-		"---@field ID string\n" +
-		"local Deep = {}\n\n" +
-		"---@class Mid\n" +
-		"---@field ID string\n" +
-		"local Mid = {}\n\n" +
-		"---@class Shallow\n" +
-		"---@field ID integer\n" +
-		"local Shallow = {}\n\n" +
-		"---@class Outer\n" +
-		"---@field ID integer\n" +
-		"local Outer = {}\n\n"
+	want := `---@meta
+
+---@class Deep
+---@field ID string
+local Deep = {}
+
+---@class Mid
+---@field ID string
+local Mid = {}
+
+---@class Shallow
+---@field ID integer
+local Shallow = {}
+
+---@class Outer
+---@field ID integer
+local Outer = {}
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
@@ -447,10 +490,13 @@ type Node struct {
 		t.Fatal(err)
 	}
 
-	want := "---@meta\n\n" +
-		"---@class Node\n" +
-		"---@field Value integer\n" +
-		"local Node = {}\n\n"
+	want := `---@meta
+
+---@class Node
+---@field Value integer
+local Node = {}
+
+`
 
 	if got := output.String(); got != want {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
