@@ -41,9 +41,8 @@ function Transpose(m) end
 ---@return integer
 function MultiReturn() end
 
---- TODO: Does not currently generate correct docs for variadic arguments
 --- Sums all numbers in the variadic argument list
----@param nums any
+---@param ... integer
 ---@return integer
-function Variadic(nums) end
+function Variadic(...) end
 

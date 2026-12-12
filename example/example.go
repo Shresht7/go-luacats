@@ -46,7 +46,6 @@ func MultiReturn() (int, int) {
 	return 1, 2
 }
 
-// TODO: Does not currently generate correct docs for variadic arguments
 // Sums all numbers in the variadic argument list
 func Variadic(nums ...int) int {
 	return 0
