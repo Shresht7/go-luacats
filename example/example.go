@@ -40,13 +40,3 @@ func (l *Line) Length() float64 {
 func Transpose(m [][]int) [][]int {
 	return nil
 }
-
-// Returns two integers
-func MultiReturn() (int, int) {
-	return 1, 2
-}
-
-// Sums all numbers in the variadic argument list
-func Variadic(nums ...int) int {
-	return 0
-}

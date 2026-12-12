@@ -36,13 +36,3 @@ function Line:Length() end
 ---@return integer[][]
 function Transpose(m) end
 
---- Returns two integers
----@return integer
----@return integer
-function MultiReturn() end
-
---- Sums all numbers in the variadic argument list
----@param ... integer
----@return integer
-function Variadic(...) end
-
