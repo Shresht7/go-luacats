@@ -498,9 +498,11 @@ func TestGenerateFunctionTypeAnnotations(t *testing.T) {
 	
 func Register(callback func(string, *Buffer) error) {}
 
+func RegisterWithResult(callback func(string) (bool, error)) {}
+
 func MakePredicate() func (*Buffer) bool {
 	return nil
-}	
+}
 `)
 
 	var output bytes.Buffer
@@ -511,6 +513,7 @@ func MakePredicate() func (*Buffer) bool {
 	got := output.String()
 	for _, want := range []string{
 		"---@param callback fun(arg1: string, arg2: Buffer): any",
+		"---@param callback fun(arg1: string):(boolean, any)",
 		"---@return fun(arg1: Buffer): boolean",
 	} {
 		if !strings.Contains(got, want) {
