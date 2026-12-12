@@ -646,3 +646,157 @@ type C struct {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGeneratePromotedFieldShallowerDepthWins(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type Deep struct {
+	ID string
+}
+
+type Mid struct {
+	Deep
+}
+
+type Shallow struct {
+	ID int
+}
+
+type Outer struct {
+	Mid
+	Shallow
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Deep\n" +
+		"---@field ID string\n" +
+		"local Deep = {}\n\n" +
+		"---@class Mid\n" +
+		"---@field ID string\n" +
+		"local Mid = {}\n\n" +
+		"---@class Shallow\n" +
+		"---@field ID integer\n" +
+		"local Shallow = {}\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"local Outer = {}\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateAmbiguousPromotedFieldBlocksDeeper(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type Deep struct {
+	ID int
+}
+
+type Mid struct {
+	Deep
+}
+
+type Left struct {
+	ID int
+}
+
+type Right struct {
+	ID int
+}
+
+type Outer struct {
+	Mid
+	Left
+	Right
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	// Ambiguity at depth 1 (Left/Right) must block the deeper Mid->Deep ID.
+	if strings.Contains(got, "---@class Outer\n---@field ID") {
+		t.Fatalf("ambiguous promoted field should be blocked:\n%s", got)
+	}
+}
+
+func TestGenerateEmbeddedCycleIsSafe(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type Node struct {
+	*Node
+	Value int
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Node\n" +
+		"---@field Value integer\n" +
+		"local Node = {}\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateNestedEmbeddedFieldMethodConflict(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type A struct {
+	Run int
+}
+
+type B struct{}
+
+func (B) Run() {}
+
+type MidA struct {
+	A
+}
+
+type MidB struct {
+	B
+}
+
+type Outer struct {
+	MidA
+	MidB
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	// Cross-kind conflict at the same (nested) depth: neither should be promoted.
+	if strings.Contains(got, "---@class Outer\n---@field Run") {
+		t.Fatalf("conflicting promoted field was generated on Outer:\n%s", got)
+	}
+	if strings.Contains(got, "function Outer:Run() end") {
+		t.Fatalf("conflicting promoted method was generated on Outer:\n%s", got)
+	}
+	// Sanity: the source field/method still exist on their original types.
+	if !strings.Contains(got, "---@class A\n---@field Run integer") {
+		t.Fatalf("expected original field on A:\n%s", got)
+	}
+	if !strings.Contains(got, "function B:Run() end") {
+		t.Fatalf("expected original method on B:\n%s", got)
+	}
+}
