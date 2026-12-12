@@ -27,7 +27,7 @@ function Chunk(s) end
 function MapLoc(m) end
 
 --- Returns a function that generates integers
----@return any
+---@return fun(): integer
 function IntSeq() end
 
 ---@alias ServerState integer

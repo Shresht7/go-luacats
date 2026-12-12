@@ -10,7 +10,7 @@ The generator reads Go syntax and provides best-effort annotations; it does not 
 
 - Supports exported functions, methods, types, exported struct fields, interfaces, and literal constants (including bare `iota`).
 - Direct local embeddings are flattened one level. Recursive and imported embeddings are not supported; the embedded struct field itself is omitted.
-- Function types and callbacks are emitted as `any`; variadic parameters are not yet represented accurately.
+- Function types, callbacks, and variadic parameters are supported.
 - Package variables and arbitrary constant expressions are not generated. Variable representation depends on the Lua binding, and constant expressions are not evaluated.
 
 For a Go source file:
