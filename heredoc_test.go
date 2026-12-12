@@ -3,13 +3,14 @@ package luacats
 import "strings"
 
 // heredoc normalizes an indented multiline test string.
-// It removes a leading newline, trims trailing whitespace, then strips the
-// smallest common indentation from non-empty lines.
+// It removes one leading newline, then strips the smallest common indentation
+// from non-empty lines. Use a trailing blank line in the literal when the
+// expected output ends with a newline.
 func heredoc(s string) string {
+	s = strings.ReplaceAll(s, "\r\n", "\n")
 	if len(s) > 0 && s[0] == '\n' {
 		s = s[1:]
 	}
-	s = strings.TrimRight(s, " \t\r\n")
 
 	lines := strings.Split(s, "\n")
 	min := -1
@@ -25,18 +26,19 @@ func heredoc(s string) string {
 			min = n
 		}
 	}
-	if min <= 0 {
-		return strings.Join(lines, "\n")
+	if min > 0 {
+		for i, line := range lines {
+			if strings.TrimSpace(line) == "" {
+				if line != "" {
+					lines[i] = ""
+				}
+				continue
+			}
+			if len(line) >= min {
+				lines[i] = line[min:]
+			}
+		}
 	}
 
-	for i, line := range lines {
-		if strings.TrimSpace(line) == "" {
-			lines[i] = ""
-			continue
-		}
-		if len(line) >= min {
-			lines[i] = line[min:]
-		}
-	}
 	return strings.Join(lines, "\n")
 }
