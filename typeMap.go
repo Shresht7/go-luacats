@@ -100,18 +100,28 @@ func funcTypeToLua(t *ast.FuncType) string {
 	// Handle return types
 	var results []string
 	for _, result := range t.Results.List {
-		resultCount := len(result.Names)
-		if resultCount == 0 {
-			resultCount = 1
+		luaType := goTypeToLua(result.Type)
+
+		if len(result.Names) == 0 {
+			results = append(results, luaType)
+			continue
 		}
-		for i := 0; i < resultCount; i++ {
-			results = append(results, goTypeToLua(result.Type))
+
+		for _, name := range result.Names {
+			results = append(results, fmt.Sprintf("%s: %s", name.Name, luaType))
 		}
 	}
 
-	// Append return types to the signature, if any
-	if len(results) > 0 {
-		signature += ": " + strings.Join(results, ", ")
+	// Append return types to the signature
+	switch len(results) {
+	case 1:
+		signature += ": " + results[0]
+	case 2:
+		signature += ":(" + strings.Join(results, ", ") + ")"
+	default:
+		if len(results) > 2 {
+			signature += ":(" + strings.Join(results, ", ") + ")"
+		}
 	}
 
 	return signature
