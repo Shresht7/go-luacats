@@ -36,6 +36,9 @@ func TestGoTypeToLua(t *testing.T) {
 		{"interface{}", "any"},
 		{"chan int", "any"},
 		{"map[string][]*pkg.Point", "table<string,Point[]>"},
+		{"func()", "fun()"},
+		{"func(string, *Buffer) error", "fun(arg1: string, arg2: Buffer): any"},
+		{"func() *Buffer", "fun(): Buffer"},
 	}
 
 	for _, test := range tests {
