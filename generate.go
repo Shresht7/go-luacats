@@ -10,9 +10,11 @@ import (
 	"os"
 )
 
-// Generate parses one Go source file from `src` and writes its LuaCATS definitions to `dst`.
-// filename is used for parser diagnostics only. Generate does not close `src` or `dst`.
-// It writes nothing if parsing fails, a write error may leave partial output.
+// Generate parses a Go source file from src and writes LuaCATS definitions to dst.
+// filename is used only for parser diagnostics.
+//
+// Generate does not close src or dst.
+// If parsing fails, it writes nothing; a write error may leave partial output.
 func Generate(filename string, src io.Reader, dst io.Writer) error {
 
 	// Check for nil source reader
@@ -20,7 +22,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 		return fmt.Errorf("source reader is nil")
 	}
 
-	// Crete a new FileSet for position information. Positions are relative to the fset
+	// Create a FileSet for parser position information
 	fset := token.NewFileSet()
 
 	// Parse the file into an AST
@@ -32,13 +34,13 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 	// Attach comments to fields if missing
 	attachFieldComments(fset, file)
 
-	// Process the AST and write LuaCATS output directly to the destination
+	// Process the AST and write LuaCATS output to dst
 	return processDecls(file.Decls, file.Decls, dst)
 
 }
 
-// GenerateFromFile opens source, generates its LuaCATS definitions, and writes them to dst.
-// It closes the source file but does *not* close dst.
+// GenerateFromFile reads a Go source file and writes its LuaCATS definitions to dst
+// It closes the source file but does not close dst
 func GenerateFromFile(source string, dst io.Writer) error {
 
 	// Open the source file for reading
@@ -47,7 +49,7 @@ func GenerateFromFile(source string, dst io.Writer) error {
 		return fmt.Errorf("open %s: %w", source, err)
 	}
 
-	// Delegate to Generate the LuaCATS output in the dst writer
+	// Generate LuaCATS output, then close the source file
 	generateErr := Generate(source, file, dst)
 	closeErr := file.Close()
 
@@ -63,9 +65,9 @@ func GenerateFromFile(source string, dst io.Writer) error {
 
 }
 
-// GenerateFileFromFile reads source file and writes its LuaCATS definitions to the target file.
-// It overwrites an existing target after successfully parsing the source file and rejects
-// targets that refer to the same file as source. A write error may leave partial output.
+// GenerateFileFromFile reads a Go source file and writes its LuaCATS definitions to target.
+// It parses before overwriting target, rejects targets that refer to the same file as source,
+// and may leave partial output if writing fails.
 func GenerateFileFromFile(source, target string) (err error) {
 
 	// Open the source file for reading
