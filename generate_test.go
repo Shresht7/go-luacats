@@ -576,3 +576,73 @@ type Outer struct {
 		t.Errorf("ambiguous promoted method was generated:\n%s", got)
 	}
 }
+
+func TestGenerateNestedPromotedStructFields(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type inner struct {
+	ID int
+}
+
+type middle struct {
+	inner
+}
+
+type Outer struct {
+	middle
+	Name string
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"---@field Name string\n" +
+		"local Outer = {}\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateNestedPromotedMethods(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type A struct{}
+
+func (A) Ping() {}
+
+type B struct {
+	A
+}
+
+type C struct {
+	B
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class A\n" +
+		"local A = {}\n\n" +
+		"function A:Ping() end\n\n" +
+		"---@class B\n" +
+		"local B = {}\n\n" +
+		"function B:Ping() end\n\n" +
+		"---@class C\n" +
+		"local C = {}\n\n" +
+		"function C:Ping() end\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
