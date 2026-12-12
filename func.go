@@ -38,6 +38,18 @@ func writeFuncDocs(
 	if funcType.Params != nil {
 		for _, param := range funcType.Params.List {
 			desc := fieldDescription(param)
+
+			// Handle Variadic Parameters (...)
+			if variadic, ok := param.Type.(*ast.Ellipsis); ok {
+				luaType := goTypeToLua(variadic.Elt)
+				if err := writeTypeAnnotation(w, "---@param", "...", luaType, desc); err != nil {
+					return err
+				}
+				paramNames = append(paramNames, "...")
+				continue
+			}
+
+			// Handle normal parameters
 			luaType := goTypeToLua(param.Type)
 			if len(param.Names) > 0 {
 				for _, name := range param.Names {
@@ -48,6 +60,7 @@ func writeFuncDocs(
 					}
 				}
 			} else {
+				// Unnamed parameters, use argN
 				paramIndex++
 				name := fmt.Sprintf("arg%d", paramIndex)
 				paramNames = append(paramNames, name)
