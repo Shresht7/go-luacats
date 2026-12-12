@@ -545,3 +545,34 @@ func Register(callback func(...int) bool) {}
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateEmbeddedFieldMethodConflict(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type innerField struct {
+	Run string
+}
+
+type innerMethod struct{}
+
+func (innerMethod) Run() {}
+
+type Outer struct {
+	innerField
+	innerMethod
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	if strings.Contains(got, "---@field Run") {
+		t.Errorf("ambiguous promoted field was generated:\n%s", got)
+	}
+	if strings.Contains(got, "function Outer:Run() end") {
+		t.Errorf("ambiguous promoted method was generated:\n%s", got)
+	}
+}
