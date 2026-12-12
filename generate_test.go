@@ -518,3 +518,27 @@ func MakePredicate() func (*Buffer) bool {
 		}
 	}
 }
+
+func TestGenerateVariadicAndCallbackFunctionTypes(t *testing.T) {
+	source := strings.NewReader(`package example
+	
+func Print(nums ...int) {}
+
+func Register(callback func(...int) bool) {}	
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@param ... integer\n" +
+		"function Print(...) end\n\n" +
+		"---@param callback fun(...: integer): boolean\n" +
+		"function Register(callback) end\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
