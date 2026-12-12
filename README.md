@@ -4,12 +4,14 @@ Generate [LuaCATS][LuaCATS] (_Lua Comments and Type System_) docstrings from [Go
 
 Uses Go's built-in `go/parser` and `go/ast` packages to read Go source code and extract type definitions and output formatted LuaCATS definitions.
 
-> [!IMPORTANT]
-> The generator supports exported functions and methods, structs and their exported
-> fields, interfaces and their directly declared exported methods, other type
-> declarations, and supported constant literals. Constant support currently includes
-> integer, floating-point, boolean, and string literals, plus bare `iota` values.
-> Other declarations and unsupported constant expressions are not generated.
+## Supported declarations and limitations
+
+The generator reads Go syntax and provides best-effort annotations; it does not type-check packages or fully model a specific Lua binding.
+
+- Supports exported functions, methods, types, exported struct fields, interfaces, and literal constants (including bare `iota`).
+- Direct local embeddings are flattened one level. Recursive and imported embeddings are not supported; the embedded struct field itself is omitted.
+- Function types and callbacks are emitted as `any`; variadic parameters are not yet represented accurately.
+- Package variables and arbitrary constant expressions are not generated. Variable representation depends on the Lua binding, and constant expressions are not evaluated.
 
 For a Go source file:
 

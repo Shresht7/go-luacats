@@ -372,3 +372,123 @@ type Notifier interface {
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGeneratePromotedStructFields(t *testing.T) {
+	source := strings.NewReader(`package example
+	
+type inner struct {
+	ID 		int
+	Name 	string
+}
+
+type pointerInner struct {
+	Enabled bool
+}
+
+type left struct {
+	Clash int
+}
+
+type right struct {
+	Clash string
+}
+
+type Outer struct {
+	inner
+	*pointerInner
+	Name bool
+	left
+	right
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"---@field Enabled boolean\n" +
+		"---@field Name boolean\n" +
+		"local Outer = {}\n\n"
+
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%swant:\n%s", got, want)
+	}
+}
+
+func TestGeneratePromotedStructMethods(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type inner struct{}
+
+// Value returns an integer.
+func (inner) Value() int {
+	return 0
+}
+
+// Pointer does nothing.
+func (*inner) Pointer() {}
+
+type Outer struct {
+	inner
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"--- Value returns an integer.\n---@return integer\nfunction Outer:Value() end\n\n",
+		"--- Pointer does nothing.\nfunction Outer:Pointer() end\n\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestGenerateEmbeddedInterfaceMethods(t *testing.T) {
+	source := strings.NewReader(`package example
+
+type first interface {
+	First() int
+	Shared()
+}
+
+type second interface {
+	Second() string
+	Shared()
+}
+
+type Combined interface {
+	first
+	second
+}
+`)
+
+	var output bytes.Buffer
+	if err := Generate("example.go", source, &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"function Combined:First() end",
+		"function Combined:Second() end",
+		"function Combined:Shared() end",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+
+	if count := strings.Count(got, "function Combined:Shared() end"); count != 1 {
+		t.Errorf("got %d Combined:Shared definitions, want 1", count)
+	}
+}

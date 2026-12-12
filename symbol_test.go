@@ -500,3 +500,129 @@ const (
 		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
 	}
 }
+
+func TestGenerateSymbolPromotedStructFieldFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	innerSource := `package api
+
+type Inner struct {
+	ID int
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "inner.go"), []byte(innerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	outerSource := `package api
+
+type Outer struct {
+	Inner
+	Name string
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "outer.go"), []byte(outerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Outer", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	want := "---@meta\n\n" +
+		"---@class Outer\n" +
+		"---@field ID integer\n" +
+		"---@field Name string\n" +
+		"local Outer = {}\n\n"
+	if got := output.String(); got != want {
+		t.Fatalf("generated output:\n%s\nwant:\n%s", got, want)
+	}
+}
+
+func TestGenerateSymbolPromotedStructMethodsFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	innerSource := `package api
+
+type inner struct{}
+
+func (inner) Value() int {
+	return 0
+}
+
+func (*inner) Pointer() {}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "inner.go"), []byte(innerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	outerSource := `package api
+
+type Outer struct {
+	inner
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "outer.go"), []byte(outerSource), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Outer", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"function Outer:Value() end",
+		"function Outer:Pointer() end",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}
+
+func TestGenerateSymbolEmbeddedInterfaceFromAnotherFile(t *testing.T) {
+	packageDir := t.TempDir()
+
+	bases := `package api
+
+type first interface {
+	First()
+}
+
+type second interface {
+	Second()
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "bases.go"), []byte(bases), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	combined := `package api
+
+type Combined interface {
+	first
+	second
+}
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "combined.go"), []byte(combined), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	var output bytes.Buffer
+	if err := GenerateSymbol(packageDir, "Combined", &output); err != nil {
+		t.Fatal(err)
+	}
+
+	got := output.String()
+	for _, want := range []string{
+		"function Combined:First() end",
+		"function Combined:Second() end",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("generated output does not contain %q:\n%s", want, got)
+		}
+	}
+}

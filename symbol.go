@@ -39,8 +39,10 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 		return err
 	}
 
-	// Parse package files and add to selection
+	// Parse package files, retain their declarations as context, and add declarations to the selection.
+	var contextDecls []ast.Decl
 	if err := parsePackageFiles(packageDir, entries, func(file *ast.File) error {
+		contextDecls = append(contextDecls, file.Decls...)
 		return selection.addFile(file, packageDir)
 	}); err != nil {
 		return err
@@ -53,7 +55,7 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 	}
 
 	// Generate LuaCATS output directly to the destination
-	if err := processDecls(decls, dst); err != nil {
+	if err := processDecls(decls, contextDecls, dst); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 	return nil
