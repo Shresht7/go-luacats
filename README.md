@@ -6,12 +6,12 @@ Uses Go's built-in `go/parser` and `go/ast` packages to read Go source code and 
 
 ## Supported declarations and limitations
 
-The generator reads Go syntax and provides best-effort annotations; it does not type-check packages or fully model a specific Lua binding.
+Best-effort, syntax-only generation (no type checking or binding-specific modeling).
 
-- Supports exported functions, methods, types, exported struct fields, interfaces, and literal constants (including bare `iota`).
-- Direct local embeddings are flattened one level. Recursive and imported embeddings are not supported; the embedded struct field itself is omitted.
-- Function types, callbacks, and variadic parameters are supported.
-- Package variables and arbitrary constant expressions are not generated. Variable representation depends on the Lua binding, and constant expressions are not evaluated.
+- Exported functions, methods, types, struct fields, interfaces, and literal constants (including bare `iota`).
+- Local embedded structs are flattened recursively (depth-aware): direct names win; same-depth duplicate or field/method conflicts are omitted; cycles are ignored. Imported/type-resolved embeddings and the embedded field itself are not emitted.
+- Function types/callbacks and variadic parameters are supported.
+- Package variables and non-literal constant expressions are skipped.
 
 For a Go source file:
 
