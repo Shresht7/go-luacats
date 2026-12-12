@@ -25,7 +25,7 @@ func generateStructDocs(
 		return err
 	}
 
-	for _, field := range collectStructField(structType, ctx.structs) {
+	for _, field := range collectStructField(name, structType, ctx.structs, ctx.methods) {
 		// Create ---@field doc for each field
 		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ), fieldDescription(field.doc)); err != nil {
 			return err
@@ -72,8 +72,10 @@ type documentedField struct {
 // TODO: Consider what to do about the embedded inner field itself. e.g. Outer.ID and Outer.Inner.ID
 
 func collectStructField(
+	name string,
 	structType *ast.StructType,
 	structs map[string]*ast.StructType,
+	methods map[string][]*ast.FuncDecl,
 ) []documentedField {
 
 	// candidate records fields in declaration order.
@@ -92,6 +94,23 @@ func collectStructField(
 
 	// The count of promoted fields with this name. Used to skip duplicates
 	promotedCounts := make(map[string]int)
+
+	// Promoted method names conflict with promoted fields at the same depth.
+	promotedMethodCounts := make(map[string]int)
+
+	for _, field := range structType.Fields.List {
+		for _, name := range field.Names {
+			if name.IsExported() {
+				directNames[name.Name] = true
+			}
+		}
+	}
+
+	for _, method := range methods[name] {
+		if method.Name.IsExported() {
+			directNames[method.Name.Name] = true
+		}
+	}
 
 	// Iterate over all fields in the struct
 	for _, field := range structType.Fields.List {
@@ -146,14 +165,23 @@ func collectStructField(
 				})
 			}
 		}
+
+		// Count promoted methods for cross-kind conflict detection.
+		for _, method := range methods[embeddedName] {
+			if method.Name.IsExported() {
+				promotedMethodCounts[method.Name.Name]++
+			}
+		}
 	}
 
 	// Filter shadowed or ambiguous promoted fields.
 	// Iterating candidates keeps the remaining fields in their original declaration order
 	fields := make([]documentedField, 0, len(candidates))
 	for _, candidate := range candidates {
-		if candidate.promoted && (directNames[candidate.field.name] || promotedCounts[candidate.field.name] > 1) {
-			continue // skip shadowed or duplicate promoted fields
+		if candidate.promoted && (directNames[candidate.field.name] ||
+			promotedCounts[candidate.field.name] > 1 ||
+			promotedMethodCounts[candidate.field.name] > 0) {
+			continue // skip shadowed, duplicate, or method-conflicting promoted fields
 		}
 		fields = append(fields, candidate.field)
 	}
@@ -189,6 +217,7 @@ func collectPromotedMethods(
 	// Collect exported methods promoted from each directly embedded struct
 	var candidates []*ast.FuncDecl
 	promotedCounts := make(map[string]int)
+	promotedFieldCounts := make(map[string]int)
 
 	for _, field := range structType.Fields.List {
 		if len(field.Names) != 0 {
@@ -208,13 +237,26 @@ func collectPromotedMethods(
 			promotedCounts[method.Name.Name]++
 			candidates = append(candidates, method)
 		}
+
+		// Count promoted fields for cross-kind conflict detection
+		embeddedStruct := structs[embeddedName]
+		if embeddedStruct == nil || embeddedStruct.Fields == nil {
+			continue
+		}
+		for _, embeddedField := range embeddedStruct.Fields.List {
+			for _, name := range embeddedField.Names {
+				if name.IsExported() {
+					promotedFieldCounts[name.Name]++
+				}
+			}
+		}
 	}
 
-	// Keep only methods that aren't shadowed or ambiguous
+	// Keep only methods that aren't shadowed, ambiguous, or field-conflicted.
 	var promoted []*ast.FuncDecl
 	for _, method := range candidates {
 		name := method.Name.Name
-		if directNames[name] || promotedCounts[name] > 1 {
+		if directNames[name] || promotedCounts[name] > 1 || promotedFieldCounts[name] > 0 {
 			continue
 		}
 		promoted = append(promoted, method)
