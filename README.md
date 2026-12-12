@@ -4,15 +4,6 @@ Generate [LuaCATS][LuaCATS] (_Lua Comments and Type System_) docstrings from [Go
 
 Uses Go's built-in `go/parser` and `go/ast` packages to read Go source code and extract type definitions and output formatted LuaCATS definitions.
 
-## Supported declarations and limitations
-
-Best-effort, syntax-only generation (no type checking or binding-specific modeling).
-
-- Exported functions, methods, types, struct fields, interfaces, and literal constants (including bare `iota`).
-- Local embedded structs are flattened recursively (depth-aware): direct names win; same-depth duplicate or field/method conflicts are omitted; cycles are ignored. Imported/type-resolved embeddings and the embedded field itself are not emitted.
-- Function types/callbacks and variadic parameters are supported.
-- Package variables and non-literal constant expressions are skipped.
-
 For a Go source file:
 
 ```go
@@ -56,6 +47,17 @@ local MyStruct = {}
 ---@return integer
 function MyStruct:SomeLogic() end
 ```
+
+## Supported declarations and limitations
+
+Best-effort, syntax-only generation (no type checking or binding-specific modeling).
+
+- Exported functions, methods, types, struct fields, interfaces, and literal constants (including bare `iota`).
+- Local embedded structs are flattened recursively (depth-aware): direct names win; same-depth duplicate or field/method conflicts are omitted; cycles are ignored.
+- Function types/callbacks and variadic parameters are supported.
+- Both `type X Y` and `type X = Y` are emitted as LuaCATS `---@alias` declarations.
+
+**Not supported (for now):** imported/type-resolved embeddings, type parameters/generics, package variables, non-literal constant expressions, embedded-field emission (`Outer.Inner`), and package doc comments.
 
 ---
 
@@ -126,7 +128,6 @@ Directory processing is **non-recursive**. It skips `_test.go` files and files e
 
 ### Library
 
-
 ```go
 package main
 
@@ -144,9 +145,10 @@ func main() {
 }
 ```
 
-For more control:
-- Use `GenerateFromFile(sourceFile string, dst io.Writer)` when the source is a file and the destination can be any writer.
-- Use `Generate(filename string, src io.Reader, dst io.Writer)` when you already have a source reader.
+Choose the entry point that fits the input:
+- `Generate(filename, src, dst)`: parse a single Go source stream (`io.Reader` → `io.Writer`); best for stdin/snippets.
+- `GenerateFromFile(source, dst)` / `GenerateFileFromFile(source, target)`: file conveniences.
+- `GenerateSymbol(packageDir, symbolName, dst)`: generate a selected exported type/function/constant/method from a package directory (selecting a type includes its exported methods).
 
 ---
 
