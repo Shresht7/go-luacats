@@ -14,7 +14,8 @@ import (
 
 // GenerateSymbol writes LuaCATS definitions for an exported symbol in packageDir.
 // symbolName may be a type, function, or constant name, or a method selector such as "Widget.Save".
-// When selecting a type, its exported methods are also included.
+// When a type is selected, its exported methods are also included.
+//
 // GenerateSymbol does not close dst.
 func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 

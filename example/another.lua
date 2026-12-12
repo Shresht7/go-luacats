@@ -1,53 +1,60 @@
 ---@meta
 
---- Represents a location
----@class Loc
----@field X integer
----@field Y integer
-local Loc = {}
+--- MultiReturn returns two integers.
+---@return integer
+---@return integer
+function MultiReturn() end
 
---- Represents a cursor
----@class Cursor
----@field Loc Loc
-local Cursor = {}
+--- Sum returns the total of all values.
+---@param ... integer
+---@return integer
+function Sum(...) end
 
---- Moves the cursor up
-function Cursor:Up() end
+--- Map applies fn to each value.
+---@param values integer[]
+---@param fn fun(arg1: integer): integer
+---@return integer[]
+function Map(values, fn) end
 
---- Moves the cursor down
-function Cursor:Down() end
+--- ID is a user identifier.
+---@alias ID integer
 
---- Chunks a slice into smaller slices
----@param s integer[]
----@return integer[][]
-function Chunk(s) end
+--- Greeter creates a greeting.
+---@alias Greeter fun(name: string): string
 
---- Maps locations to keys
----@param m table<string,Loc>
-function MapLoc(m) end
+--- Reader reads values by name.
+---@class Reader
+local Reader = {}
 
---- Returns a function that generates integers
----@return fun(): integer
-function IntSeq() end
+---@param name string
+---@return integer
+---@return any
+function Reader:Read(name) end
 
+--- Base provides shared fields.
+---@class Base
+---@field ID integer
+local Base = {}
+
+--- User has embedded Base fields promoted to User.
+---@class User
+---@field ID integer
+---@field Name string
+local User = {}
+
+--- Rename updates the user's name.
+---@param name string
+function User:Rename(name) end
+
+--- ServerState represents a connection state.
 ---@alias ServerState integer
 
---- TODO: Add support for enums
 ---@type ServerState
 StateIdle = 0
 
---- TODO: Add support for enums
 ---@type ServerState
 StateConnected = 1
 
---- TODO: Add support for enums
 ---@type ServerState
 StateError = 2
-
---- TODO: Add support for enums
----@type ServerState
-StateRetrying = 3
-
----@return string
-function ServerState:String() end
 

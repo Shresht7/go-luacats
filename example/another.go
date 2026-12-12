@@ -1,56 +1,50 @@
 package example
 
-// Represents a location
-type Loc struct {
-	X, Y int
+// MultiReturn returns two integers.
+func MultiReturn() (int, int) {
+	return 1, 2
 }
 
-// Represents a cursor
-type Cursor struct {
-	Loc Loc
+// Sums all numbers in the variadic argument list
+func Variadic(nums ...int) int {
+	return 0
 }
 
-// Moves the cursor up
-func (c *Cursor) Up() {}
-
-// Moves the cursor down
-func (c *Cursor) Down() {}
-
-// Chunks a slice into smaller slices
-func Chunk(s []int) [][]int {
+// Map applies fn to each value.
+func Map(values []int, fn func(int) int) []int {
 	return nil
 }
 
-// Maps locations to keys
-func MapLoc(m map[string]Loc) {
+// ID is a user identifier.
+type ID = int
+
+// Greeter creates a greeting.
+type Greeter func(name string) string
+
+// Reader reads values by name.
+type Reader interface {
+	Read(name string) (int, error)
 }
 
-// Returns a function that generates integers
-func IntSeq() func() int {
-	i := 0
-	return func() int {
-		i++
-		return i
-	}
+// Base provides shared fields.
+type Base struct {
+	ID int
 }
 
+// User has embedded Base fields promoted to User.
+type User struct {
+	Base
+	Name string
+}
+
+// Rename updates the user's name.
+func (u *User) Rename(name string) {}
+
+// ServerState represents a connection state.
 type ServerState int
 
-// TODO: Add support for enums
 const (
 	StateIdle ServerState = iota
 	StateConnected
 	StateError
-	StateRetrying
 )
-
-var stateName = map[ServerState]string{
-	StateIdle:      "idle",
-	StateConnected: "connected",
-	StateError:     "error",
-	StateRetrying:  "retrying",
-}
-
-func (ss ServerState) String() string {
-	return stateName[ss]
-}
