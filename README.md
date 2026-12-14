@@ -33,7 +33,7 @@ generates LuaCATS docstrings:
 --- Adds two numbers
 ---@param a integer
 ---@param b integer
----@return integer c
+---@return integer
 function MyFunc(a, b) end
 
 --- Represents a simple structure
@@ -84,7 +84,9 @@ To pin to a specific version, replace `@latest` with the desired version (e.g., 
 ### Command Line
 
 ```sh
-go-luacats <source> [target] [--symbol package.Symbol ...] [--package [--namespace name]]
+go-luacats <source> [target]
+go-luacats <module> [target-dir] --symbol package.Symbol ...
+go-luacats <package-dir> [target.lua] --package [--namespace name]
 ```
 
 Use `-h` or `--help` for help and `-v` or `--version` for version:
