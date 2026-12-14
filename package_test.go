@@ -105,12 +105,67 @@ type Closer interface {
 					t.Errorf("receiver table must be initialized before its method:\n%s", got)
 				}
 			}
+			for _, typeName := range []string{"Client", "Closer"} {
+				initialization := namespaceName(test.namespace) + "." + typeName + " ="
+				if count := strings.Count(got, initialization); count != 1 {
+					t.Errorf("got %d initializations for %s, want 1", count, typeName)
+				}
+			}
 			for _, want := range test.want {
 				if !strings.Contains(got, want) {
 					t.Errorf("generated output does not contain %q:\n%s", want, got)
 				}
 			}
 		})
+	}
+}
+
+func TestGeneratePackageNamespaceValidation(t *testing.T) {
+	packageDir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte("package api\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	tests := []struct {
+		name      string
+		namespace string
+		wantError string
+	}{
+		{name: "empty", namespace: "", wantError: "Lua namespace must not be empty"},
+		{name: "invalid identifier", namespace: "bad-name", wantError: `invalid lua namespace "bad-name"`},
+	}
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			var output bytes.Buffer
+			err := GeneratePackage(packageDir, stringPointer(test.namespace), &output)
+			if err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("error = %v, want it to contain %q", err, test.wantError)
+			}
+			if output.Len() != 0 {
+				t.Fatalf("wrote output for invalid namespace: %q", output.String())
+			}
+		})
+	}
+
+	t.Run("reserved keyword", func(t *testing.T) {
+		var output bytes.Buffer
+		if err := GeneratePackage(packageDir, stringPointer("end"), &output); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(output.String(), "---@class end_\nend_ = {}") {
+			t.Fatalf("reserved namespace was not sanitized:\n%s", output.String())
+		}
+	})
+}
+
+func TestGeneratePackageRejectsDirectoryWithoutGoFiles(t *testing.T) {
+	var output bytes.Buffer
+	err := GeneratePackage(t.TempDir(), nil, &output)
+	if err == nil || !strings.Contains(err.Error(), "no Go source files") {
+		t.Fatalf("error = %v, want no-source-files error", err)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("wrote output for empty package: %q", output.String())
 	}
 }
 
