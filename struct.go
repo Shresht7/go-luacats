@@ -31,7 +31,7 @@ func (r *renderer) generateStructDocs(
 			return err
 		}
 	}
-	// Instantiate the local table so that we can attach methods to it
+
 	if r.ctx.namespace == "" {
 		_, err := fmt.Fprintf(r.dst, "local %s = {}\n\n", name)
 		if err != nil {
