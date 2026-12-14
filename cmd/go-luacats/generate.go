@@ -130,6 +130,19 @@ func parseTypeSelector(value string) (typeSelector, error) {
 	return typeSelector{packagePath: packagePath, typeName: symbol}, nil
 }
 
+// Parses multiple type selectors
+func parseTypeSelectors(values []string) ([]typeSelector, error) {
+	selectors := make([]typeSelector, 0, len(values))
+	for _, value := range values {
+		selector, err := parseTypeSelector(value)
+		if err != nil {
+			return nil, err
+		}
+		selectors = append(selectors, selector)
+	}
+	return selectors, nil
+}
+
 // Generates LuaCATS for selected types only
 func generateSelectedTypes(sourceRoot, target string, values []string) error {
 	selectors := make([]typeSelector, 0, len(values))
