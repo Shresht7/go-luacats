@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestLuaParameterNameReservedKeywords(t *testing.T) {
+func TestLuaIdentifierNameReservedKeywords(t *testing.T) {
 	keywords := []string{
 		"and", "break", "do", "else", "elseif", "end", "false", "for",
 		"function", "goto", "if", "in", "local", "nil", "not", "or",
@@ -15,20 +15,22 @@ func TestLuaParameterNameReservedKeywords(t *testing.T) {
 
 	for _, keyword := range keywords {
 		t.Run(keyword, func(t *testing.T) {
-			if got, want := luaParameterName(keyword, make(map[string]any)), keyword+"_"; got != want {
-				t.Errorf("luaParameterName(%q) = %q, want %q", keyword, got, want)
+			if got, want := luaIdentifierName(keyword, make(map[string]struct{})), keyword+"_"; got != want {
+				t.Errorf("luaIdentifierName(%q) = %q, want %q", keyword, got, want)
 			}
 		})
 	}
 }
 
-func TestGenerateReservedParameterNames(t *testing.T) {
+func TestGenerateReservedIdentifiers(t *testing.T) {
 	source := strings.NewReader(heredoc(`
 		package example
 
 		func Consume(end, end_ int) {}
+		func Returns() (end int) { return }
 
 		func Register(callback func(end int)) {}
+		func RegisterResult(callback func() (end int)) {}
 	`))
 
 	var output bytes.Buffer
@@ -43,8 +45,14 @@ func TestGenerateReservedParameterNames(t *testing.T) {
 		---@param end__2 integer
 		function Consume(end_, end__2) end
 
+		---@return integer end_
+		function Returns() end
+
 		---@param callback fun(end_: integer)
 		function Register(callback) end
+
+		---@param callback fun(): end_: integer
+		function RegisterResult(callback) end
 
 	`)
 

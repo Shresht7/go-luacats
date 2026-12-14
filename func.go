@@ -39,7 +39,7 @@ func (r *renderer) writeFuncDocs(
 	// Parameters
 	var paramNames []string
 	paramIndex := 0
-	usedParamNames := make(map[string]any)
+	usedParamNames := make(map[string]struct{})
 
 	if funcType.Params != nil {
 		for _, param := range funcType.Params.List {
@@ -60,7 +60,7 @@ func (r *renderer) writeFuncDocs(
 			if len(param.Names) > 0 {
 				for _, name := range param.Names {
 					paramIndex++
-					paramName := luaParameterName(name.Name, usedParamNames)
+					paramName := luaIdentifierName(name.Name, usedParamNames)
 					paramNames = append(paramNames, paramName)
 					if err := writeTypeAnnotation(r.dst, "---@param", paramName, luaType, desc); err != nil {
 						return err
@@ -69,7 +69,7 @@ func (r *renderer) writeFuncDocs(
 			} else {
 				// Unnamed parameters, use argN
 				paramIndex++
-				paramName := luaParameterName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
+				paramName := luaIdentifierName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
 				paramNames = append(paramNames, paramName)
 				if err := writeTypeAnnotation(r.dst, "---@param", paramName, luaType, desc); err != nil {
 					return err
@@ -80,10 +80,12 @@ func (r *renderer) writeFuncDocs(
 
 	// Returns
 	if funcType.Results != nil {
+		usedResultNames := make(map[string]struct{})
 		for _, res := range funcType.Results.List {
 			if len(res.Names) > 0 {
 				for _, name := range res.Names {
-					if _, err := fmt.Fprintf(r.dst, "---@return %s %s\n", r.goTypeToLua(res.Type), name.Name); err != nil {
+					resultName := luaIdentifierName(name.Name, usedResultNames)
+					if _, err := fmt.Fprintf(r.dst, "---@return %s %s\n", r.goTypeToLua(res.Type), resultName); err != nil {
 						return err
 					}
 				}

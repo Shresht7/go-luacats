@@ -69,7 +69,7 @@ func (r *renderer) identifierToLua(name string, qualifyLocal bool) string {
 func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 	var params []string // The list of parameters
 	paramIndex := 0     // The current parameter number
-	usedParamNames := make(map[string]any)
+	usedParamNames := make(map[string]struct{})
 
 	// Handle function parameters
 	if t.Params != nil {
@@ -87,7 +87,7 @@ func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 			// If unnamed parameter, use arg1, arg2...
 			if len(param.Names) == 0 {
 				paramIndex++
-				name := luaParameterName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
+				name := luaIdentifierName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
 				params = append(params, fmt.Sprintf("%s: %s", name, luaType))
 				continue
 			}
@@ -95,7 +95,7 @@ func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 			// Named parameters
 			for _, name := range param.Names {
 				paramIndex++
-				paramName := luaParameterName(name.Name, usedParamNames)
+				paramName := luaIdentifierName(name.Name, usedParamNames)
 				params = append(params, fmt.Sprintf("%s: %s", paramName, luaType))
 			}
 		}
@@ -109,6 +109,7 @@ func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 
 	// Handle return types
 	var results []string
+	usedResultNames := make(map[string]struct{})
 	for _, result := range t.Results.List {
 		luaType := r.goTypeToLua(result.Type)
 
@@ -118,7 +119,8 @@ func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 		}
 
 		for _, name := range result.Names {
-			results = append(results, fmt.Sprintf("%s: %s", name.Name, luaType))
+			resultName := luaIdentifierName(name.Name, usedResultNames)
+			results = append(results, fmt.Sprintf("%s: %s", resultName, luaType))
 		}
 	}
 
