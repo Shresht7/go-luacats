@@ -148,12 +148,9 @@ func generateSelectedTypes(sourceRoot, target string, values []string) error {
 	selectors := make([]typeSelector, 0, len(values))
 
 	// Parse all selectors
-	for _, value := range values {
-		selector, err := parseTypeSelector(value)
-		if err != nil {
-			return err
-		}
-		selectors = append(selectors, selector)
+	selectors, err := parseTypeSelectors(values)
+	if err != nil {
+		return err
 	}
 
 	// Generate each selected type
