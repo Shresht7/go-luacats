@@ -35,7 +35,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 	attachFieldComments(fset, file)
 
 	// Process the AST and write LuaCATS output to dst
-	return processDecls(file.Decls, file.Decls, "", dst)
+	return newRenderer(file.Decls, "", dst).processDecls(file.Decls)
 
 }
 
@@ -143,6 +143,11 @@ type generationContext struct {
 	interfaces map[string]*ast.InterfaceType
 }
 
+type renderer struct {
+	ctx generationContext
+	dst io.Writer
+}
+
 func (ctx generationContext) qualify(name string) string {
 	if ctx.namespace == "" {
 		return name
@@ -202,16 +207,17 @@ func collectGenerationContext(decls []ast.Decl) generationContext {
 	return context
 }
 
-// Renders LuaCATS for decls
-func processDecls(
-	decls []ast.Decl,
-	contextDecls []ast.Decl,
-	namespace string,
-	w io.Writer,
-) error {
-
+func newRenderer(contextDecls []ast.Decl, namespace string, dst io.Writer) *renderer {
 	ctx := collectGenerationContext(contextDecls)
 	ctx.namespace = namespace
+	return &renderer{ctx: ctx, dst: dst}
+}
+
+// processDecls renders LuaCATS for the given declarations.
+func (r *renderer) processDecls(decls []ast.Decl) error {
+	ctx := r.ctx
+	namespace := ctx.namespace
+	w := r.dst
 
 	if _, err := fmt.Fprint(w, "---@meta\n\n"); err != nil {
 		return err
