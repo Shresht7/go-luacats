@@ -74,7 +74,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	// If selectors are given, generate selected types only
 	if len(selectors) > 0 {
 		if target == "" {
-			return fmt.Errorf("a target directory is required with --symbol")
+			return generateSelectedTypesToWriter(source, selectors, stdout)
 		}
 		if err := generateSelectedTypes(source, target, selectors); err != nil {
 			return err
