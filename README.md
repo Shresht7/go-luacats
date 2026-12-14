@@ -1,5 +1,8 @@
 # `go-luacats`
 
+[![Go Reference](https://pkg.go.dev/badge/github.com/Shresht7/go-luacats.svg)](https://pkg.go.dev/github.com/Shresht7/go-luacats)
+[![Go CI](https://github.com/Shresht7/go-luacats/actions/workflows/go.yml/badge.svg)](https://github.com/Shresht7/go-luacats/actions/workflows/go.yml)
+
 Generate [LuaCATS][LuaCATS] (_Lua Comments and Type System_) docstrings from [Go][Go] code.
 
 Uses Go's built-in `go/parser` and `go/ast` packages to read Go source code and extract type definitions and output formatted LuaCATS definitions.
