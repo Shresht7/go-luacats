@@ -12,23 +12,7 @@ func (r *renderer) goTypeToLua(t ast.Expr) string {
 
 	// Identifiers (basic types and custom structs)
 	case *ast.Ident:
-		switch t.Name {
-		case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "rune", "byte":
-			return "integer"
-		case "float32", "float64":
-			return "number"
-		case "bool":
-			return "boolean"
-		case "string":
-			return "string"
-		case "error":
-			return "any" // Lua doesn't have an equivalent type
-		default:
-			if r.ctx.namespace != "" && r.ctx.types[t.Name] {
-				return r.ctx.namespace + "." + t.Name
-			}
-			return t.Name // Custom structs (e.g. "Point", "Line", "Rect")
-		}
+		return r.identifierToLua(t.Name, true)
 
 	// Arrays and slices
 	case *ast.ArrayType:
@@ -44,10 +28,7 @@ func (r *renderer) goTypeToLua(t ast.Expr) string {
 
 	// Selector expressions (e.g. pkg.Type)
 	case *ast.SelectorExpr:
-		// Avoid qualifying a selected type as if it were local to this package.
-		unqualified := *r
-		unqualified.ctx.namespace = ""
-		return unqualified.goTypeToLua(t.Sel) // Drop the pkg prefix
+		return r.identifierToLua(t.Sel.Name, false) // Drop the pkg prefix without local qualification
 
 	// Interface types
 	case *ast.InterfaceType:
@@ -60,6 +41,26 @@ func (r *renderer) goTypeToLua(t ast.Expr) string {
 	// Fallback to "any" type
 	default:
 		return "any"
+	}
+}
+
+func (r *renderer) identifierToLua(name string, qualifyLocal bool) string {
+	switch name {
+	case "int", "int8", "int16", "int32", "int64", "uint", "uint8", "uint16", "uint32", "uint64", "rune", "byte":
+		return "integer"
+	case "float32", "float64":
+		return "number"
+	case "bool":
+		return "boolean"
+	case "string":
+		return "string"
+	case "error":
+		return "any" // Lua doesn't have an equivalent type
+	default:
+		if qualifyLocal && r.ctx.namespace != "" && r.ctx.types[name] {
+			return r.ctx.namespace + "." + name
+		}
+		return name // Custom structs (e.g. "Point", "Line", "Rect")
 	}
 }
 
