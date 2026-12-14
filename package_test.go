@@ -22,10 +22,13 @@ func Register(callback func(Client) ID) {}
 		"client.go": `package api
 
 func (c *Client) Close() {}
+func (h *hidden) PublicMethod() {}
 `,
 		"types.go": `package api
 
 type ID string
+
+type hidden struct{}
 
 type Client struct {
 	ID ID
@@ -115,6 +118,9 @@ type Closer interface {
 				if !strings.Contains(got, want) {
 					t.Errorf("generated output does not contain %q:\n%s", want, got)
 				}
+			}
+			if unwanted := "function " + namespaceName(test.namespace) + ".hidden:PublicMethod() end"; strings.Contains(got, unwanted) {
+				t.Errorf("generated output contains method on unexported receiver %q:\n%s", unwanted, got)
 			}
 		})
 	}

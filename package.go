@@ -3,6 +3,7 @@ package luacats
 import (
 	"fmt"
 	"go/ast"
+	"go/token"
 	"io"
 	"os"
 )
@@ -49,7 +50,37 @@ func GeneratePackage(packageDir string, namespace *string, dst io.Writer) error 
 		return err
 	}
 
-	return newRenderer(decls, name, dst).processDecls(decls)
+	packageDecls := filterUnexportedReceiverMethods(decls)
+	return newRenderer(decls, name, dst).processDecls(packageDecls)
+}
+
+// filterUnexportedReceiverMethods keeps package-level output focused on the
+// exported API by omitting methods whose receiver type is not exported. The
+// original declarations remain available as renderer context for promoted methods.
+func filterUnexportedReceiverMethods(decls []ast.Decl) []ast.Decl {
+	exportedTypes := make(map[string]bool)
+	for _, decl := range decls {
+		genDecl, ok := decl.(*ast.GenDecl)
+		if !ok || genDecl.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range genDecl.Specs {
+			typeSpec, ok := spec.(*ast.TypeSpec)
+			if ok && typeSpec.Name.IsExported() {
+				exportedTypes[typeSpec.Name.Name] = true
+			}
+		}
+	}
+
+	filtered := make([]ast.Decl, 0, len(decls))
+	for _, decl := range decls {
+		method, ok := decl.(*ast.FuncDecl)
+		if ok && method.Recv != nil && !exportedTypes[receiverTypeName(method)] {
+			continue
+		}
+		filtered = append(filtered, decl)
+	}
+	return filtered
 }
 
 // normalizeLuaNamespace ensures the name is valid for Lua.
