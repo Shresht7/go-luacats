@@ -51,7 +51,39 @@ func TestGoTypeToLua(t *testing.T) {
 				t.Fatalf("ParseExpr(%q): %v", test.goType, err)
 			}
 
-			if got := goTypeToLua(expr, generationContext{}); got != test.want {
+			if got := (&renderer{ctx: generationContext{}}).goTypeToLua(expr); got != test.want {
+				t.Errorf("goTypeToLua(%q) = %q, want %q", test.goType, got, test.want)
+			}
+		})
+	}
+}
+
+func TestGoTypeToLuaWithNamespace(t *testing.T) {
+	r := &renderer{
+		ctx: generationContext{
+			namespace: "api",
+			types:     map[string]bool{"Client": true},
+		},
+	}
+
+	tests := []struct {
+		goType string
+		want   string
+	}{
+		{"Client", "api.Client"},
+		{"[]Client", "api.Client[]"},
+		{"func(Client) Client", "fun(arg1: api.Client): api.Client"},
+		{"other.Client", "Client"},
+	}
+
+	for _, test := range tests {
+		t.Run(test.goType, func(t *testing.T) {
+			expr, err := parser.ParseExpr(test.goType)
+			if err != nil {
+				t.Fatalf("ParseExpr(%q): %v", test.goType, err)
+			}
+
+			if got := r.goTypeToLua(expr); got != test.want {
 				t.Errorf("goTypeToLua(%q) = %q, want %q", test.goType, got, test.want)
 			}
 		})

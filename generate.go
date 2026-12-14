@@ -35,7 +35,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 	attachFieldComments(fset, file)
 
 	// Process the AST and write LuaCATS output to dst
-	return processDecls(file.Decls, file.Decls, "", dst)
+	return newRenderer(file.Decls, "", dst).processDecls(file.Decls)
 
 }
 
@@ -143,6 +143,11 @@ type generationContext struct {
 	interfaces map[string]*ast.InterfaceType
 }
 
+type renderer struct {
+	ctx generationContext
+	dst io.Writer
+}
+
 func (ctx generationContext) qualify(name string) string {
 	if ctx.namespace == "" {
 		return name
@@ -202,16 +207,17 @@ func collectGenerationContext(decls []ast.Decl) generationContext {
 	return context
 }
 
-// Renders LuaCATS for decls
-func processDecls(
-	decls []ast.Decl,
-	contextDecls []ast.Decl,
-	namespace string,
-	w io.Writer,
-) error {
-
+func newRenderer(contextDecls []ast.Decl, namespace string, dst io.Writer) *renderer {
 	ctx := collectGenerationContext(contextDecls)
 	ctx.namespace = namespace
+	return &renderer{ctx: ctx, dst: dst}
+}
+
+// processDecls renders LuaCATS for the given declarations.
+func (r *renderer) processDecls(decls []ast.Decl) error {
+	ctx := r.ctx
+	namespace := ctx.namespace
+	w := r.dst
 
 	if _, err := fmt.Fprint(w, "---@meta\n\n"); err != nil {
 		return err
@@ -247,13 +253,13 @@ func processDecls(
 					if !ok {
 						continue
 					}
-					if err := generateTypeDocs(typeSpec, d.Doc, ctx, w); err != nil {
+					if err := r.generateTypeDocs(typeSpec, d.Doc); err != nil {
 						return err
 					}
 				}
 			case token.CONST:
 				for _, resolved := range resolveConstSpecs(d) {
-					if err := generateConstDocs(resolved.spec, d.Doc, ctx, w); err != nil {
+					if err := r.generateConstDocs(resolved.spec, d.Doc); err != nil {
 						return err
 					}
 				}
@@ -261,7 +267,7 @@ func processDecls(
 
 		// Function Declarations: (standalone functions and methods)
 		case *ast.FuncDecl:
-			if err := generateFuncDocs(d, ctx, w); err != nil {
+			if err := r.generateFuncDocs(d); err != nil {
 				return err
 			}
 		}
@@ -270,11 +276,9 @@ func processDecls(
 
 }
 
-func generateTypeDocs(
+func (r *renderer) generateTypeDocs(
 	spec *ast.TypeSpec,
 	fallbackDoc *ast.CommentGroup,
-	ctx generationContext,
-	w io.Writer,
 ) error {
 	if !spec.Name.IsExported() {
 		return nil
@@ -287,22 +291,22 @@ func generateTypeDocs(
 
 	switch t := spec.Type.(type) {
 	case *ast.StructType:
-		return generateStructDocs(spec.Name.Name, doc, t, ctx, w)
+		return r.generateStructDocs(spec.Name.Name, doc, t)
 
 	case *ast.InterfaceType:
-		return generateInterfaceDocs(spec.Name.Name, doc, t, ctx, w)
+		return r.generateInterfaceDocs(spec.Name.Name, doc, t)
 
 	default:
-		return generateAliasDocs(spec.Name.Name, doc, t, ctx, w)
+		return r.generateAliasDocs(spec.Name.Name, doc, t)
 	}
 }
 
-func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, ctx generationContext, dst io.Writer) error {
-	if err := writeDocComment(dst, doc); err != nil {
+func (r *renderer) generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr) error {
+	if err := writeDocComment(r.dst, doc); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 
-	if _, err := fmt.Fprintf(dst, "---@alias %s %s\n\n", ctx.qualify(name), goTypeToLua(t, ctx)); err != nil {
+	if _, err := fmt.Fprintf(r.dst, "---@alias %s %s\n\n", r.ctx.qualify(name), r.goTypeToLua(t)); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 

@@ -3,30 +3,29 @@ package luacats
 import (
 	"fmt"
 	"go/ast"
-	"io"
 )
 
 // generateInterfaceDocs emits an interface and its directly delcared methods
-func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.InterfaceType, ctx generationContext, w io.Writer) error {
+func (r *renderer) generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.InterfaceType) error {
 	// Write interface doc comments
-	if err := writeDocComment(w, doc); err != nil {
+	if err := writeDocComment(r.dst, doc); err != nil {
 		return err
 	}
 
-	luaName := ctx.qualify(name)
-	if _, err := fmt.Fprintf(w, "---@class %s\n", luaName); err != nil {
+	luaName := r.ctx.qualify(name)
+	if _, err := fmt.Fprintf(r.dst, "---@class %s\n", luaName); err != nil {
 		return err
 	}
-	if ctx.namespace == "" {
-		if _, err := fmt.Fprintf(w, "local %s = {}\n\n", name); err != nil {
+	if r.ctx.namespace == "" {
+		if _, err := fmt.Fprintf(r.dst, "local %s = {}\n\n", name); err != nil {
 			return err
 		}
-	} else if _, err := fmt.Fprintln(w); err != nil {
+	} else if _, err := fmt.Fprintln(r.dst); err != nil {
 		return err
 	}
 
-	for _, method := range collectInterfaceMethods(iface, ctx.interfaces) {
-		if err := writeFuncDocs(w, method.name, luaName, method.doc, method.typ, ctx); err != nil {
+	for _, method := range collectInterfaceMethods(iface, r.ctx.interfaces) {
+		if err := r.writeFuncDocs(method.name, luaName, method.doc, method.typ); err != nil {
 			return err
 		}
 	}

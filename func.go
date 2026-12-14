@@ -3,12 +3,11 @@ package luacats
 import (
 	"fmt"
 	"go/ast"
-	"io"
 	"strings"
 )
 
 // Generate LuaCATS docs for methods and functions
-func generateFuncDocs(d *ast.FuncDecl, ctx generationContext, w io.Writer) error {
+func (r *renderer) generateFuncDocs(d *ast.FuncDecl) error {
 	if !d.Name.IsExported() {
 		return nil
 	}
@@ -17,32 +16,30 @@ func generateFuncDocs(d *ast.FuncDecl, ctx generationContext, w io.Writer) error
 	recvType := receiverTypeName(d)
 	name := d.Name.Name
 	if recvType == "" {
-		name = ctx.qualify(name)
+		name = r.ctx.qualify(name)
 	} else {
-		recvType = ctx.qualify(recvType)
+		recvType = r.ctx.qualify(recvType)
 	}
 
-	return writeFuncDocs(w, name, recvType, d.Doc, d.Type, ctx)
+	return r.writeFuncDocs(name, recvType, d.Doc, d.Type)
 }
 
 // Write LuaCATS docs for a function or method
-func writeFuncDocs(
-	w io.Writer,
+func (r *renderer) writeFuncDocs(
 	name string,
 	recvType string,
 	doc *ast.CommentGroup,
 	funcType *ast.FuncType,
-	ctx generationContext,
 ) error {
 	// Docstrings
-	if err := writeDocComment(w, doc); err != nil {
+	if err := writeDocComment(r.dst, doc); err != nil {
 		return err
 	}
 
 	// Parameters
 	var paramNames []string
 	paramIndex := 0
-	usedParamNames := make(map[string]any)
+	usedParamNames := make(map[string]struct{})
 
 	if funcType.Params != nil {
 		for _, param := range funcType.Params.List {
@@ -50,8 +47,8 @@ func writeFuncDocs(
 
 			// Handle Variadic Parameters (...)
 			if variadic, ok := param.Type.(*ast.Ellipsis); ok {
-				luaType := goTypeToLua(variadic.Elt, ctx)
-				if err := writeTypeAnnotation(w, "---@param", "...", luaType, desc); err != nil {
+				luaType := r.goTypeToLua(variadic.Elt)
+				if err := writeTypeAnnotation(r.dst, "---@param", "...", luaType, desc); err != nil {
 					return err
 				}
 				paramNames = append(paramNames, "...")
@@ -59,22 +56,22 @@ func writeFuncDocs(
 			}
 
 			// Handle normal parameters
-			luaType := goTypeToLua(param.Type, ctx)
+			luaType := r.goTypeToLua(param.Type)
 			if len(param.Names) > 0 {
 				for _, name := range param.Names {
 					paramIndex++
-					paramName := luaParameterName(name.Name, usedParamNames)
+					paramName := luaIdentifierName(name.Name, usedParamNames)
 					paramNames = append(paramNames, paramName)
-					if err := writeTypeAnnotation(w, "---@param", paramName, luaType, desc); err != nil {
+					if err := writeTypeAnnotation(r.dst, "---@param", paramName, luaType, desc); err != nil {
 						return err
 					}
 				}
 			} else {
 				// Unnamed parameters, use argN
 				paramIndex++
-				paramName := luaParameterName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
+				paramName := luaIdentifierName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
 				paramNames = append(paramNames, paramName)
-				if err := writeTypeAnnotation(w, "---@param", paramName, luaType, desc); err != nil {
+				if err := writeTypeAnnotation(r.dst, "---@param", paramName, luaType, desc); err != nil {
 					return err
 				}
 			}
@@ -83,14 +80,16 @@ func writeFuncDocs(
 
 	// Returns
 	if funcType.Results != nil {
+		usedResultNames := make(map[string]struct{})
 		for _, res := range funcType.Results.List {
 			if len(res.Names) > 0 {
 				for _, name := range res.Names {
-					if _, err := fmt.Fprintf(w, "---@return %s %s\n", goTypeToLua(res.Type, ctx), name.Name); err != nil {
+					resultName := luaIdentifierName(name.Name, usedResultNames)
+					if _, err := fmt.Fprintf(r.dst, "---@return %s %s\n", r.goTypeToLua(res.Type), resultName); err != nil {
 						return err
 					}
 				}
-			} else if _, err := fmt.Fprintf(w, "---@return %s\n", goTypeToLua(res.Type, ctx)); err != nil {
+			} else if _, err := fmt.Fprintf(r.dst, "---@return %s\n", r.goTypeToLua(res.Type)); err != nil {
 				return err
 			}
 		}
@@ -102,7 +101,7 @@ func writeFuncDocs(
 	if recvType != "" {
 		recvPart = recvType + ":"
 	}
-	_, err := fmt.Fprintf(w, "function %s%s(%s) end\n\n", recvPart, name, paramsJoined)
+	_, err := fmt.Fprintf(r.dst, "function %s%s(%s) end\n\n", recvPart, name, paramsJoined)
 	return err
 }
 

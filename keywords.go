@@ -3,33 +3,33 @@ package luacats
 import "fmt"
 
 // Reserved Keywords in Lua
-var luaKeywords = map[string]any{
-	"and":      true,
-	"or":       true,
-	"not":      true,
-	"if":       true,
-	"else":     true,
-	"elseif":   true,
-	"in":       true,
-	"for":      true,
-	"while":    true,
-	"repeat":   true,
-	"until":    true,
-	"function": true,
-	"return":   true,
-	"then":     true,
-	"local":    true,
-	"break":    true,
-	"do":       true,
-	"end":      true,
-	"true":     true,
-	"false":    true,
-	"goto":     true,
-	"nil":      true,
+var luaKeywords = map[string]struct{}{
+	"and":      {},
+	"break":    {},
+	"do":       {},
+	"else":     {},
+	"elseif":   {},
+	"end":      {},
+	"false":    {},
+	"for":      {},
+	"function": {},
+	"goto":     {},
+	"if":       {},
+	"in":       {},
+	"local":    {},
+	"nil":      {},
+	"not":      {},
+	"or":       {},
+	"repeat":   {},
+	"return":   {},
+	"then":     {},
+	"true":     {},
+	"until":    {},
+	"while":    {},
 }
 
-// Make a valid Lua parameter name
-func luaParameterName(name string, used map[string]any) string {
+// luaIdentifierName returns a valid, unique Lua identifier.
+func luaIdentifierName(name string, used map[string]struct{}) string {
 
 	// If name is a keyword, append _
 	candidate := name

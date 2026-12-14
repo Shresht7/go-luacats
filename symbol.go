@@ -56,7 +56,7 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 	}
 
 	// Generate LuaCATS output directly to the destination
-	if err := processDecls(decls, contextDecls, "", dst); err != nil {
+	if err := newRenderer(contextDecls, "", dst).processDecls(decls); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 	return nil
@@ -185,7 +185,7 @@ func (s *symbolSelection) addConstDecl(decl *ast.GenDecl, packageDir string) err
 				return fmt.Errorf("constant %s has no value", s.symbolName)
 			}
 
-			if _, _, ok := formatConstantValue(candidate.Values[i], candidate.Type, generationContext{}); !ok {
+			if _, _, ok := formatConstantValue(candidate.Values[i], candidate.Type); !ok {
 				return fmt.Errorf("constant %s has an unsupported value", s.symbolName)
 			}
 

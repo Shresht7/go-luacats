@@ -377,7 +377,7 @@ func Double(x int) int {
 }
 
 func TestParseArgsRejectsUnknownOption(t *testing.T) {
-	_, _, err := parseArgs([]string{"source", "target", "--unknown"})
+	_, err := parseArgs([]string{"source", "target", "--unknown"})
 	if err == nil {
 		t.Fatal("expected an error for an unknown object")
 	}
@@ -430,5 +430,110 @@ func TestRunWithSelectedTypesToStdout(t *testing.T) {
 
 	if got := stdout.String(); got != want {
 		t.Errorf("stdout got %q, want %q", got, want)
+	}
+}
+
+func TestRunWithPackageMode(t *testing.T) {
+	packageDir := t.TempDir()
+	source := `package api
+
+type Client struct { ID int }
+
+func (c *Client) Close() {}
+
+func NewClient(id int) *Client { return nil }
+`
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	t.Run("stdout with inferred namespace", func(t *testing.T) {
+		var stdout bytes.Buffer
+		if err := run([]string{packageDir, "--package"}, nil, &stdout); err != nil {
+			t.Fatal(err)
+		}
+
+		got := stdout.String()
+		for _, want := range []string{
+			"---@class api\napi = {}",
+			"---@class api.Client",
+			"function api.Client:Close() end",
+			"function api.NewClient(id) end",
+		} {
+			if !strings.Contains(got, want) {
+				t.Errorf("stdout does not contain %q:\n%s", want, got)
+			}
+		}
+		if strings.Contains(got, "Generated LuaCATS") {
+			t.Errorf("stdout contains a status message: %q", got)
+		}
+	})
+
+	t.Run("file with namespace override", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "api.lua")
+		var stdout bytes.Buffer
+		args := []string{packageDir, target, "--package", "--namespace", "custom"}
+		if err := run(args, nil, &stdout); err != nil {
+			t.Fatal(err)
+		}
+		if got, want := stdout.String(), "Generated LuaCATS\n"; got != want {
+			t.Fatalf("stdout: got %q, want %q", got, want)
+		}
+
+		generated, err := os.ReadFile(target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, want := range []string{
+			"---@class custom\ncustom = {}",
+			"---@class custom.Client",
+			"function custom.Client:Close() end",
+			"function custom.NewClient(id) end",
+		} {
+			if !strings.Contains(string(generated), want) {
+				t.Errorf("generated file does not contain %q:\n%s", want, generated)
+			}
+		}
+	})
+
+	t.Run("file target must have lua extension", func(t *testing.T) {
+		target := filepath.Join(t.TempDir(), "api.txt")
+		var stdout bytes.Buffer
+		err := run([]string{packageDir, target, "--package"}, nil, &stdout)
+		if err == nil || !strings.Contains(err.Error(), "target must be a .lua file") {
+			t.Fatalf("error = %v, want invalid-target-extension error", err)
+		}
+	})
+}
+
+func TestParseArgsPackageOptions(t *testing.T) {
+	tests := []struct {
+		name      string
+		args      []string
+		wantError string
+	}{
+		{
+			name:      "namespace requires package mode",
+			args:      []string{"source", "--namespace", "api"},
+			wantError: "--namespace requires --package",
+		},
+		{
+			name:      "package and symbol are exclusive",
+			args:      []string{"source", "--package", "--symbol", "pkg.Type"},
+			wantError: "--package cannot be combined with --symbol",
+		},
+		{
+			name:      "namespace value is required",
+			args:      []string{"source", "--package", "--namespace="},
+			wantError: "requires a namespace name",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if _, err := parseArgs(test.args); err == nil || !strings.Contains(err.Error(), test.wantError) {
+				t.Fatalf("error = %v, want it to contain %q", err, test.wantError)
+			}
+		})
 	}
 }

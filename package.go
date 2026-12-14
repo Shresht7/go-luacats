@@ -48,7 +48,7 @@ func GeneratePackage(packageDir string, namespace *string, dst io.Writer) error 
 		return err
 	}
 
-	return processDecls(decls, decls, name, dst)
+	return newRenderer(decls, name, dst).processDecls(decls)
 }
 
 // normalizeLuaNamespace ensures the name is valid for Lua.

@@ -6,6 +6,8 @@ import (
 	"log"
 	"os"
 	"strings"
+
+	"github.com/Shresht7/go-luacats"
 )
 
 var version = "0.3.0"
@@ -36,29 +38,35 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return showVersion(stdout)
 	}
 
-	// Parse args into positionals and type selectors
-	positionals, selectors, err := parseArgs(args)
+	// Parse command-line arguments
+	parsed, err := parseArgs(args)
 	if err != nil {
 		return err
 	}
 
 	// Require at least one positional
-	if len(positionals) == 0 {
+	if len(parsed.positionals) == 0 {
 		return fmt.Errorf("%s", getUsage())
 	}
-
 	// Extract the source file or directory from the args
-	source := positionals[0]
+	source := parsed.positionals[0]
 
 	// Extract target if given
 	target := ""
-	if len(positionals) > 1 {
-		target = positionals[1]
+	targetProvided := len(parsed.positionals) > 1
+	if targetProvided {
+		target = parsed.positionals[1]
+		if target == "" {
+			return fmt.Errorf("target must not be empty")
+		}
 	}
 
 	// Handle stdin as source
 	if source == "-" {
-		if len(selectors) > 0 {
+		if parsed.packageMode {
+			return fmt.Errorf("cannot use --package with stdin")
+		}
+		if len(parsed.selectors) > 0 {
 			return fmt.Errorf("cannot use --symbol with stdin")
 		}
 		if target == "" {
@@ -71,12 +79,23 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 		return err
 	}
 
-	// If selectors are given, generate selected types only
-	if len(selectors) > 0 {
-		if target == "" {
-			return generateSelectedTypesToWriter(source, selectors, stdout)
+	if parsed.packageMode {
+		if !targetProvided {
+			return luacats.GeneratePackage(source, parsed.namespace, stdout)
 		}
-		if err := generateSelectedTypes(source, target, selectors); err != nil {
+		if err := generatePackageToFile(source, target, parsed.namespace); err != nil {
+			return err
+		}
+		_, err := fmt.Fprintln(stdout, "Generated LuaCATS")
+		return err
+	}
+
+	// If selectors are given, generate selected types only
+	if len(parsed.selectors) > 0 {
+		if target == "" {
+			return generateSelectedTypesToWriter(source, parsed.selectors, stdout)
+		}
+		if err := generateSelectedTypes(source, target, parsed.selectors); err != nil {
 			return err
 		}
 		_, err := fmt.Fprintln(stdout, "Generated LuaCATS")
@@ -84,7 +103,7 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	}
 
 	// If only source is given, generate to stdout
-	if len(positionals) == 1 {
+	if !targetProvided {
 		return generateStdout(source, stdout)
 	}
 
@@ -98,46 +117,81 @@ func run(args []string, stdin io.Reader, stdout io.Writer) error {
 	return err
 }
 
-// parseArgs splits args into positionals and selectors from flags
-func parseArgs(args []string) (positionals, selectors []string, err error) {
+type parsedArgs struct {
+	positionals []string
+	selectors   []string
+	packageMode bool
+	namespace   *string
+}
+
+// parseArgs splits positional arguments from CLI options.
+func parseArgs(args []string) (parsedArgs, error) {
+	var parsed parsedArgs
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 
 		if arg == "--" {
-			positionals = append(positionals, args[i+1:]...)
+			parsed.positionals = append(parsed.positionals, args[i+1:]...)
 			break
 		}
 
 		switch {
+		case arg == "--package":
+			parsed.packageMode = true
+		case arg == "--namespace":
+			if i+1 >= len(args) || args[i+1] == "" {
+				return parsedArgs{}, fmt.Errorf("%s requires a namespace name", arg)
+			}
+			if parsed.namespace != nil {
+				return parsedArgs{}, fmt.Errorf("%s may only be specified once", arg)
+			}
+			namespace := args[i+1]
+			parsed.namespace = &namespace
+			i++
+		case strings.HasPrefix(arg, "--namespace="):
+			_, namespace, _ := strings.Cut(arg, "=")
+			if namespace == "" {
+				return parsedArgs{}, fmt.Errorf("%s requires a namespace name", arg)
+			}
+			if parsed.namespace != nil {
+				return parsedArgs{}, fmt.Errorf("--namespace may only be specified once")
+			}
+			parsed.namespace = &namespace
 		case arg == "--symbol" || arg == "-symbol" || arg == "-s":
 			if i+1 >= len(args) || args[i+1] == "" {
-				return nil, nil, fmt.Errorf("%s requires a package.Symbol selector", arg)
+				return parsedArgs{}, fmt.Errorf("%s requires a package.Symbol selector", arg)
 			}
-			selectors = append(selectors, args[i+1])
+			parsed.selectors = append(parsed.selectors, args[i+1])
 			i++
 		case strings.HasPrefix(arg, "--symbol="),
 			strings.HasPrefix(arg, "-symbol="),
 			strings.HasPrefix(arg, "-s="):
 			_, value, _ := strings.Cut(arg, "=")
 			if value == "" {
-				return nil, nil, fmt.Errorf("%s requires a package.Symbol selector", arg)
+				return parsedArgs{}, fmt.Errorf("%s requires a package.Symbol selector", arg)
 			}
-			selectors = append(selectors, value)
+			parsed.selectors = append(parsed.selectors, value)
 		default:
 			// A lone "-" remains the stdin source. "--" is handled above the switch
 			if arg != "-" && strings.HasPrefix(arg, "-") {
-				return nil, nil, fmt.Errorf("unknown option %q", arg)
+				return parsedArgs{}, fmt.Errorf("unknown option %q", arg)
 			}
-			positionals = append(positionals, arg)
+			parsed.positionals = append(parsed.positionals, arg)
 		}
 	}
 
-	return positionals, selectors, nil
+	if parsed.namespace != nil && !parsed.packageMode {
+		return parsedArgs{}, fmt.Errorf("--namespace requires --package")
+	}
+	if parsed.packageMode && len(parsed.selectors) > 0 {
+		return parsedArgs{}, fmt.Errorf("--package cannot be combined with --symbol")
+	}
+	return parsed, nil
 }
 
 // returns usage string
 func getUsage() string {
-	return "Usage: go-luacats <source> [target] [--symbol package.Symbol ...]"
+	return "Usage: go-luacats <source> [target] [--symbol package.Symbol ...] [--package [--namespace name]]"
 }
 
 // prints showHelp message to the writer
@@ -154,6 +208,10 @@ With a target, a source file generates one Lua file; a directory generates one L
 With --symbol, source is a Go module root. Repeat --symbol to select exported types, functions, constants, or methods.
 Selecting a type also includes its exported methods.
 Without a target, selected definitions are combined and written to stdout. With a target, one file is written per selected symbol.
+
+With --package, source is a Go package directory. The package is written under its Go package name unless --namespace overrides it.
+Without a target, package definitions are written to stdout. With a target, it must be a .lua file.
+--package cannot be combined with --symbol.
 
 Caution: Existing output files are overwritten.
 `, getUsage())
