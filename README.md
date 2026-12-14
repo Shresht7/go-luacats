@@ -84,7 +84,7 @@ To pin to a specific version, replace `@latest` with the desired version (e.g., 
 ### Command Line
 
 ```sh
-go-luacats <source> [target] [--symbol package.Symbol ...]
+go-luacats <source> [target] [--symbol package.Symbol ...] [--package [--namespace name]]
 ```
 
 Use `-h` or `--help` for help and `-v` or `--version` for version:
@@ -113,6 +113,12 @@ are combined into one document and written to `stdout`. With a `target`, the out
 directory mirrors the package paths, with one `.lua` file per selected symbol.
 `--symbol` can appear before or after positional arguments.
 
+With `--package`, `source` is a Go package directory. The whole package is
+generated under one public Lua table, using the Go package name by default.
+Pass `--namespace name` to override it. The optional `target` must be a `.lua`
+file; omit it to write the package definitions to `stdout`. `--package` cannot
+be combined with `--symbol`.
+
 ```sh
 go-luacats path/to/file.go
 go-luacats path/to/file.go output.lua
@@ -120,6 +126,8 @@ go-luacats path/to/directory/
 go-luacats path/to/directory/ generated/
 go-luacats path/to/module --symbol internal/action.MyType --symbol internal/action.OtherType
 go-luacats path/to/module generated/ --symbol internal/action.MyType --symbol internal/action.OtherType
+go-luacats path/to/package --package
+go-luacats path/to/package api.lua --package --namespace myapi
 go doc -src os.ReadFile | go-luacats -
 ```
 

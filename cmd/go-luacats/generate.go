@@ -209,6 +209,25 @@ func generateStdinToFile(src io.Reader, target string) error {
 	return nil
 }
 
+// Generates a LuaCATS package document to a .lua file.
+func generatePackageToFile(packageDir, target string, namespace *string) error {
+	if !strings.HasSuffix(target, ".lua") {
+		return fmt.Errorf("target must be a .lua file")
+	}
+
+	// Generate before writing so package errors don't overwrite the target.
+	var output bytes.Buffer
+	if err := luacats.GeneratePackage(packageDir, namespace, &output); err != nil {
+		return err
+	}
+
+	if err := os.WriteFile(target, output.Bytes(), 0644); err != nil {
+		return fmt.Errorf("write %s: %w", target, err)
+	}
+
+	return nil
+}
+
 // Generates selected LuaCATS definitions to a writer, in selection order
 func generateSelectedTypesToWriter(sourceRoot string, values []string, dst io.Writer) error {
 
