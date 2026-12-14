@@ -8,15 +8,21 @@ import (
 )
 
 // Generate LuaCATS docs for methods and functions
-func generateFuncDocs(d *ast.FuncDecl, w io.Writer) error {
+func generateFuncDocs(d *ast.FuncDecl, ctx generationContext, w io.Writer) error {
 	if !d.Name.IsExported() {
 		return nil
 	}
 
 	// Determine the Receiver struct (e.g. func (b *Buffer) ... -> Buffer)
 	recvType := receiverTypeName(d)
+	name := d.Name.Name
+	if recvType == "" {
+		name = ctx.qualify(name)
+	} else {
+		recvType = ctx.qualify(recvType)
+	}
 
-	return writeFuncDocs(w, d.Name.Name, recvType, d.Doc, d.Type)
+	return writeFuncDocs(w, name, recvType, d.Doc, d.Type, ctx)
 }
 
 // Write LuaCATS docs for a function or method
@@ -26,6 +32,7 @@ func writeFuncDocs(
 	recvType string,
 	doc *ast.CommentGroup,
 	funcType *ast.FuncType,
+	ctx generationContext,
 ) error {
 	// Docstrings
 	if err := writeDocComment(w, doc); err != nil {
@@ -43,7 +50,7 @@ func writeFuncDocs(
 
 			// Handle Variadic Parameters (...)
 			if variadic, ok := param.Type.(*ast.Ellipsis); ok {
-				luaType := goTypeToLua(variadic.Elt)
+				luaType := goTypeToLua(variadic.Elt, ctx)
 				if err := writeTypeAnnotation(w, "---@param", "...", luaType, desc); err != nil {
 					return err
 				}
@@ -52,7 +59,7 @@ func writeFuncDocs(
 			}
 
 			// Handle normal parameters
-			luaType := goTypeToLua(param.Type)
+			luaType := goTypeToLua(param.Type, ctx)
 			if len(param.Names) > 0 {
 				for _, name := range param.Names {
 					paramIndex++
@@ -79,11 +86,11 @@ func writeFuncDocs(
 		for _, res := range funcType.Results.List {
 			if len(res.Names) > 0 {
 				for _, name := range res.Names {
-					if _, err := fmt.Fprintf(w, "---@return %s %s\n", goTypeToLua(res.Type), name.Name); err != nil {
+					if _, err := fmt.Fprintf(w, "---@return %s %s\n", goTypeToLua(res.Type, ctx), name.Name); err != nil {
 						return err
 					}
 				}
-			} else if _, err := fmt.Fprintf(w, "---@return %s\n", goTypeToLua(res.Type)); err != nil {
+			} else if _, err := fmt.Fprintf(w, "---@return %s\n", goTypeToLua(res.Type, ctx)); err != nil {
 				return err
 			}
 		}

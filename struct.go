@@ -19,9 +19,10 @@ func generateStructDocs(
 	if err := writeDocComment(w, doc); err != nil {
 		return err
 	}
+	luaName := ctx.qualify(name)
 
 	// Create ---@class doc for the struct
-	if _, err := fmt.Fprintf(w, "---@class %s\n", name); err != nil {
+	if _, err := fmt.Fprintf(w, "---@class %s\n", luaName); err != nil {
 		return err
 	}
 
@@ -29,18 +30,23 @@ func generateStructDocs(
 
 	for _, field := range fields {
 		// Create ---@field doc for each field
-		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ), fieldDescription(field.doc)); err != nil {
+		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ, ctx), fieldDescription(field.doc)); err != nil {
 			return err
 		}
 	}
 	// Instantiate the local table so that we can attach methods to it
-	if _, err := fmt.Fprintf(w, "local %s = {}\n\n", name); err != nil {
+	if ctx.namespace == "" {
+		_, err := fmt.Fprintf(w, "local %s = {}\n\n", name)
+		if err != nil {
+			return err
+		}
+	} else if _, err := fmt.Fprintf(w, "%s = %s or {}\n\n", luaName, luaName); err != nil {
 		return err
 	}
 
 	// Write method docs for promoted methods
 	for _, method := range promotedMethods {
-		if err := writeFuncDocs(w, method.Name.Name, name, method.Doc, method.Type); err != nil {
+		if err := writeFuncDocs(w, method.Name.Name, luaName, method.Doc, method.Type, ctx); err != nil {
 			return err
 		}
 	}
