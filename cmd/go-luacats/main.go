@@ -191,7 +191,10 @@ func parseArgs(args []string) (parsedArgs, error) {
 
 // returns usage string
 func getUsage() string {
-	return "Usage: go-luacats <source> [target] [--symbol package.Symbol ...] [--package [--namespace name]]"
+	return `Usage:
+  go-luacats <source> [target]
+  go-luacats <module> [target-dir] --symbol package.Symbol ...
+  go-luacats <package-dir> [target.lua] --package [--namespace name]`
 }
 
 // prints showHelp message to the writer
