@@ -7,9 +7,10 @@ import (
 	"os"
 )
 
-// GeneratePackage writes LuaCATS definitions for an entire Go package,
-// namespaced under the supplied Lua table name. if namespace is nil,
-// the Go package name is used.
+// GeneratePackage writes LuaCATS definitions for eligible Go files in packageDir,
+// namespaced under a public Lua table. packageDir must be a filesystem path to a
+// package directory. If namespace is nil, the Go package name is used; otherwise,
+// namespace selects the table name.
 func GeneratePackage(packageDir string, namespace *string, dst io.Writer) error {
 
 	info, err := os.Stat(packageDir)

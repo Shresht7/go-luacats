@@ -190,21 +190,30 @@ Choose the entry point that fits the input:
 - `GenerateSymbol(packageDir, symbolName, dst)`: generate a selected exported type/function/constant/method from a package directory (selecting a type includes its exported methods).
 - `GeneratePackage(packageDir, namespace, dst)`: generate an entire package under a public Lua table. Pass `nil` for `namespace` to use the Go package name, or pass a string pointer to override it. Lua keywords in the namespace get a trailing `_`; invalid Lua identifiers return an error.
 
+#### Generate LuaCATS for a Go package
+
+`GeneratePackage` takes a filesystem path to the package directory, not a Go import path. It processes eligible package files for the current build platform and writes the generated document to an `io.Writer`. Buffering lets you avoid replacing an output file if package parsing fails:
+
 ```go
 package main
 
 import (
     "bytes"
     "log"
+    "os"
 
     "github.com/Shresht7/go-luacats"
 )
 
 func main() {
+    packageDir := "path/to/module/internal/api"
+    namespace := "api" // Optional; pass nil to use the Go package name.
+
     var output bytes.Buffer
-    namespace := "myapi"
-    // Pass nil instead of &namespace to use the Go package name.
-    if err := luacats.GeneratePackage("path/to/package", &namespace, &output); err != nil {
+    if err := luacats.GeneratePackage(packageDir, &namespace, &output); err != nil {
+        log.Fatal(err)
+    }
+    if err := os.WriteFile("api.lua", output.Bytes(), 0644); err != nil {
         log.Fatal(err)
     }
 }
