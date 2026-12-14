@@ -13,12 +13,20 @@ func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.Interf
 		return err
 	}
 
-	if _, err := fmt.Fprintf(w, "---@class %s\nlocal %s = {}\n\n", name, name); err != nil {
+	luaName := ctx.qualify(name)
+	if _, err := fmt.Fprintf(w, "---@class %s\n", luaName); err != nil {
+		return err
+	}
+	if ctx.namespace == "" {
+		if _, err := fmt.Fprintf(w, "local %s = {}\n\n", name); err != nil {
+			return err
+		}
+	} else if _, err := fmt.Fprintf(w, "%s = %s or {}\n\n", luaName, luaName); err != nil {
 		return err
 	}
 
 	for _, method := range collectInterfaceMethods(iface, ctx.interfaces) {
-		if err := writeFuncDocs(w, method.name, name, method.doc, method.typ); err != nil {
+		if err := writeFuncDocs(w, method.name, luaName, method.doc, method.typ, ctx); err != nil {
 			return err
 		}
 	}

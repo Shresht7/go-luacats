@@ -35,7 +35,7 @@ func Generate(filename string, src io.Reader, dst io.Writer) error {
 	attachFieldComments(fset, file)
 
 	// Process the AST and write LuaCATS output to dst
-	return processDecls(file.Decls, file.Decls, dst)
+	return processDecls(file.Decls, file.Decls, "", dst)
 
 }
 
@@ -135,13 +135,24 @@ func GenerateFileFromFile(source, target string) (err error) {
 }
 
 type generationContext struct {
+	namespace  string
+	types      map[string]bool
+	tables     []string
 	structs    map[string]*ast.StructType
 	methods    map[string][]*ast.FuncDecl
 	interfaces map[string]*ast.InterfaceType
 }
 
+func (ctx generationContext) qualify(name string) string {
+	if ctx.namespace == "" {
+		return name
+	}
+	return ctx.namespace + "." + name
+}
+
 func collectGenerationContext(decls []ast.Decl) generationContext {
 	context := generationContext{
+		types:      make(map[string]bool),
 		structs:    make(map[string]*ast.StructType),
 		methods:    make(map[string][]*ast.FuncDecl),
 		interfaces: make(map[string]*ast.InterfaceType),
@@ -162,11 +173,19 @@ func collectGenerationContext(decls []ast.Decl) generationContext {
 					continue
 				}
 
+				context.types[typeSpec.Name.Name] = typeSpec.Name.IsExported()
+
 				switch typ := typeSpec.Type.(type) {
 				case *ast.StructType:
 					context.structs[typeSpec.Name.Name] = typ
+					if typeSpec.Name.IsExported() {
+						context.tables = append(context.tables, typeSpec.Name.Name)
+					}
 				case *ast.InterfaceType:
 					context.interfaces[typeSpec.Name.Name] = typ
+					if typeSpec.Name.IsExported() {
+						context.tables = append(context.tables, typeSpec.Name.Name)
+					}
 				}
 			}
 
@@ -187,14 +206,31 @@ func collectGenerationContext(decls []ast.Decl) generationContext {
 func processDecls(
 	decls []ast.Decl,
 	contextDecls []ast.Decl,
+	namespace string,
 	w io.Writer,
 ) error {
 
 	ctx := collectGenerationContext(contextDecls)
+	ctx.namespace = namespace
 
-	// Write the `---@meta` header
-	if _, err := fmt.Fprintf(w, "---@meta\n\n"); err != nil {
+	if _, err := fmt.Fprint(w, "---@meta\n\n"); err != nil {
 		return err
+	}
+
+	if namespace != "" {
+		if _, err := fmt.Fprintf(w, "---@class %s\n%s = {}\n\n", namespace, namespace); err != nil {
+			return err
+		}
+		for _, name := range ctx.tables {
+			if _, err := fmt.Fprintf(w, "%s.%s = {}\n", namespace, name); err != nil {
+				return err
+			}
+		}
+		if len(ctx.tables) > 0 {
+			if _, err := fmt.Fprintln(w); err != nil {
+				return err
+			}
+		}
 	}
 
 	// Process each declaration
@@ -217,7 +253,7 @@ func processDecls(
 				}
 			case token.CONST:
 				for _, resolved := range resolveConstSpecs(d) {
-					if err := generateConstDocs(resolved.spec, d.Doc, w); err != nil {
+					if err := generateConstDocs(resolved.spec, d.Doc, ctx, w); err != nil {
 						return err
 					}
 				}
@@ -225,7 +261,7 @@ func processDecls(
 
 		// Function Declarations: (standalone functions and methods)
 		case *ast.FuncDecl:
-			if err := generateFuncDocs(d, w); err != nil {
+			if err := generateFuncDocs(d, ctx, w); err != nil {
 				return err
 			}
 		}
@@ -257,16 +293,16 @@ func generateTypeDocs(
 		return generateInterfaceDocs(spec.Name.Name, doc, t, ctx, w)
 
 	default:
-		return generateAliasDocs(spec.Name.Name, doc, t, w)
+		return generateAliasDocs(spec.Name.Name, doc, t, ctx, w)
 	}
 }
 
-func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, dst io.Writer) error {
+func generateAliasDocs(name string, doc *ast.CommentGroup, t ast.Expr, ctx generationContext, dst io.Writer) error {
 	if err := writeDocComment(dst, doc); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 
-	if _, err := fmt.Fprintf(dst, "---@alias %s %s\n\n", name, goTypeToLua(t)); err != nil {
+	if _, err := fmt.Fprintf(dst, "---@alias %s %s\n\n", ctx.qualify(name), goTypeToLua(t, ctx)); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 

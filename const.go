@@ -69,7 +69,7 @@ func resolveConstSpecs(decl *ast.GenDecl) []resolvedConstSpec {
 }
 
 // generateConstDocs writes Lua docs for Go constants
-func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.Writer) error {
+func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, ctx generationContext, w io.Writer) error {
 	// Skip declarations without matching names and values
 	if len(spec.Names) != len(spec.Values) {
 		return nil
@@ -86,7 +86,7 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 			continue
 		}
 
-		luaValue, luaType, ok := formatConstantValue(spec.Values[i], spec.Type)
+		luaValue, luaType, ok := formatConstantValue(spec.Values[i], spec.Type, ctx)
 		if !ok {
 			continue
 		}
@@ -95,7 +95,7 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 			return err
 		}
 
-		if _, err := fmt.Fprintf(w, "---@type %s\n%s = %s\n\n", luaType, name.Name, luaValue); err != nil {
+		if _, err := fmt.Fprintf(w, "---@type %s\n%s = %s\n\n", luaType, ctx.qualify(name.Name), luaValue); err != nil {
 			return err
 		}
 	}
@@ -104,7 +104,7 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, w io.
 }
 
 // formatConstantValue returns a supported constant's Lua value and type
-func formatConstantValue(expr ast.Expr, declaredType ast.Expr) (luaValue, luaType string, ok bool) {
+func formatConstantValue(expr ast.Expr, declaredType ast.Expr, ctx generationContext) (luaValue, luaType string, ok bool) {
 	switch value := expr.(type) {
 	case *ast.BasicLit:
 		if value.Kind == token.STRING {
@@ -140,7 +140,7 @@ func formatConstantValue(expr ast.Expr, declaredType ast.Expr) (luaValue, luaTyp
 	}
 
 	if declaredType != nil {
-		luaType = goTypeToLua(declaredType)
+		luaType = goTypeToLua(declaredType, ctx)
 	}
 
 	return luaValue, luaType, true
