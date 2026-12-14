@@ -232,7 +232,7 @@ func generateSelectedTypesToWriter(sourceRoot string, values []string, dst io.Wr
 
 		body, ok := bytes.CutPrefix(symbolOutput.Bytes(), []byte(header))
 		if !ok {
-			return fmt.Errorf("Unexpected LuaCATS haeder for %s", selectorPath(selector))
+			return fmt.Errorf("Unexpected LuaCATS header for %s", selectorPath(selector))
 		}
 		output.Write(body)
 	}
