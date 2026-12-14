@@ -48,7 +48,7 @@ local MyStruct = {}
 function MyStruct:SomeLogic() end
 ```
 
-## Supported declarations and limitations
+## Supported Declarations and Limitations
 
 Best-effort, syntax-only generation (no type checking or binding-specific modeling).
 
@@ -121,15 +121,34 @@ Pass `--namespace name` to override it. The optional `target` must be a `.lua`
 file; omit it to write the package definitions to `stdout`. `--package` cannot
 be combined with `--symbol`.
 
+#### Examples
+
 ```sh
+# Generate one Go file to stdout, or to a Lua file.
 go-luacats path/to/file.go
 go-luacats path/to/file.go output.lua
+```
+
+```sh
+# Generate a directory to stdout, or one Lua file per Go source file.
 go-luacats path/to/directory/
 go-luacats path/to/directory/ generated/
+```
+
+```sh
+# Select exported symbols from a module; the target directory is optional.
 go-luacats path/to/module --symbol internal/action.MyType --symbol internal/action.OtherType
 go-luacats path/to/module generated/ --symbol internal/action.MyType --symbol internal/action.OtherType
+```
+
+```sh
+# Generate one package under a public Lua table; namespace defaults to the Go package name.
 go-luacats path/to/package --package
 go-luacats path/to/package api.lua --package --namespace myapi
+```
+
+```sh
+# Generate a single declaration from go doc source.
 go doc -src os.ReadFile | go-luacats -
 ```
 
@@ -143,6 +162,8 @@ Directory processing is **non-recursive**. It skips `_test.go` files and files e
 
 > [!CAUTION]
 > Existing output files are **overwritten**!
+
+---
 
 ### Library
 

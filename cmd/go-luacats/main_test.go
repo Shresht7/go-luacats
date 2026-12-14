@@ -151,7 +151,7 @@ func TestRunHelpAndVersion(t *testing.T) {
 		{
 			name: "long help",
 			args: []string{"--help"},
-			want: "go-luacats <package-dir> [target.lua] --package [--namespace name]",
+			want: "go-luacats path/to/package api.lua --package --namespace api",
 		},
 		{
 			name: "short version",
