@@ -56,7 +56,7 @@ func GenerateSymbol(packageDir, symbolName string, dst io.Writer) error {
 	}
 
 	// Generate LuaCATS output directly to the destination
-	if err := processDecls(decls, contextDecls, dst); err != nil {
+	if err := processDecls(decls, contextDecls, "", dst); err != nil {
 		return fmt.Errorf("write LuaCATS output: %w", err)
 	}
 	return nil
