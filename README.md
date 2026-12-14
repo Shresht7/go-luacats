@@ -151,6 +151,27 @@ Choose the entry point that fits the input:
 - `Generate(filename, src, dst)`: parse a single Go source stream (`io.Reader` → `io.Writer`); best for stdin/snippets.
 - `GenerateFromFile(source, dst)` / `GenerateFileFromFile(source, target)`: file conveniences.
 - `GenerateSymbol(packageDir, symbolName, dst)`: generate a selected exported type/function/constant/method from a package directory (selecting a type includes its exported methods).
+- `GeneratePackage(packageDir, namespace, dst)`: generate an entire package under a public Lua table. Pass `nil` for `namespace` to use the Go package name, or pass a string pointer to override it. Lua keywords in the namespace get a trailing `_`; invalid Lua identifiers return an error.
+
+```go
+package main
+
+import (
+    "bytes"
+    "log"
+
+    "github.com/Shresht7/go-luacats"
+)
+
+func main() {
+    var output bytes.Buffer
+    namespace := "myapi"
+    // Pass nil instead of &namespace to use the Go package name.
+    if err := luacats.GeneratePackage("path/to/package", &namespace, &output); err != nil {
+        log.Fatal(err)
+    }
+}
+```
 
 ---
 
