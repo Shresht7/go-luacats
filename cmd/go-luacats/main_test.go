@@ -425,6 +425,7 @@ func TestRunWithSelectedTypesToStdout(t *testing.T) {
 		---@param x integer
 		---@return integer
 		function Double(x) end
+
 	`)
 
 	if got := stdout.String(); got != want {

@@ -151,9 +151,9 @@ Use - as source to read Go source from stdin. Useful when combined with go doc -
 With no target, output is written to stdout.
 With a target, a source file generates one Lua file; a directory generates one Lua file per eligible Go file.
 
-With --symbol, source is a Go module root and target is a required output directory.
-Repeat --symbol to select exported types, functions, constants, or methods.
+With --symbol, source is a Go module root. Repeat --symbol to select exported types, functions, constants, or methods.
 Selecting a type also includes its exported methods.
+Without a target, selected definitions are combined and written to stdout. With a target, one file is written per selected symbol.
 
 Caution: Existing output files are overwritten.
 `, getUsage())
