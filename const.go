@@ -5,7 +5,6 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/token"
-	"io"
 	"math"
 	"strconv"
 	"strings"
@@ -69,7 +68,7 @@ func resolveConstSpecs(decl *ast.GenDecl) []resolvedConstSpec {
 }
 
 // generateConstDocs writes Lua docs for Go constants
-func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, ctx generationContext, w io.Writer) error {
+func (r *renderer) generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup) error {
 	// Skip declarations without matching names and values
 	if len(spec.Names) != len(spec.Values) {
 		return nil
@@ -86,16 +85,19 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, ctx g
 			continue
 		}
 
-		luaValue, luaType, ok := formatConstantValue(spec.Values[i], spec.Type, ctx)
+		luaValue, luaType, ok := formatConstantValue(spec.Values[i], spec.Type)
 		if !ok {
 			continue
 		}
+		if spec.Type != nil {
+			luaType = r.goTypeToLua(spec.Type)
+		}
 
-		if err := writeDocComment(w, doc); err != nil {
+		if err := writeDocComment(r.dst, doc); err != nil {
 			return err
 		}
 
-		if _, err := fmt.Fprintf(w, "---@type %s\n%s = %s\n\n", luaType, ctx.qualify(name.Name), luaValue); err != nil {
+		if _, err := fmt.Fprintf(r.dst, "---@type %s\n%s = %s\n\n", luaType, r.ctx.qualify(name.Name), luaValue); err != nil {
 			return err
 		}
 	}
@@ -104,7 +106,7 @@ func generateConstDocs(spec *ast.ValueSpec, fallbackDoc *ast.CommentGroup, ctx g
 }
 
 // formatConstantValue returns a supported constant's Lua value and type
-func formatConstantValue(expr ast.Expr, declaredType ast.Expr, ctx generationContext) (luaValue, luaType string, ok bool) {
+func formatConstantValue(expr ast.Expr, declaredType ast.Expr) (luaValue, luaType string, ok bool) {
 	switch value := expr.(type) {
 	case *ast.BasicLit:
 		if value.Kind == token.STRING {
@@ -137,10 +139,6 @@ func formatConstantValue(expr ast.Expr, declaredType ast.Expr, ctx generationCon
 
 	default:
 		return "", "", false
-	}
-
-	if declaredType != nil {
-		luaType = goTypeToLua(declaredType, ctx)
 	}
 
 	return luaValue, luaType, true

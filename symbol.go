@@ -185,7 +185,7 @@ func (s *symbolSelection) addConstDecl(decl *ast.GenDecl, packageDir string) err
 				return fmt.Errorf("constant %s has no value", s.symbolName)
 			}
 
-			if _, _, ok := formatConstantValue(candidate.Values[i], candidate.Type, generationContext{}); !ok {
+			if _, _, ok := formatConstantValue(candidate.Values[i], candidate.Type); !ok {
 				return fmt.Errorf("constant %s has an unsupported value", s.symbolName)
 			}
 

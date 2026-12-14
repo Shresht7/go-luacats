@@ -3,50 +3,47 @@ package luacats
 import (
 	"fmt"
 	"go/ast"
-	"io"
 )
 
 // Generate LuaCATS docs for Go structs
-func generateStructDocs(
+func (r *renderer) generateStructDocs(
 	name string,
 	doc *ast.CommentGroup,
 	structType *ast.StructType,
-	ctx generationContext,
-	w io.Writer,
 ) error {
 
 	// Write struct doc comments
-	if err := writeDocComment(w, doc); err != nil {
+	if err := writeDocComment(r.dst, doc); err != nil {
 		return err
 	}
-	luaName := ctx.qualify(name)
+	luaName := r.ctx.qualify(name)
 
 	// Create ---@class doc for the struct
-	if _, err := fmt.Fprintf(w, "---@class %s\n", luaName); err != nil {
+	if _, err := fmt.Fprintf(r.dst, "---@class %s\n", luaName); err != nil {
 		return err
 	}
 
-	fields, promotedMethods := collectStructMembers(name, structType, ctx.structs, ctx.methods)
+	fields, promotedMethods := collectStructMembers(name, structType, r.ctx.structs, r.ctx.methods)
 
 	for _, field := range fields {
 		// Create ---@field doc for each field
-		if err := writeTypeAnnotation(w, "---@field", field.name, goTypeToLua(field.typ, ctx), fieldDescription(field.doc)); err != nil {
+		if err := writeTypeAnnotation(r.dst, "---@field", field.name, r.goTypeToLua(field.typ), fieldDescription(field.doc)); err != nil {
 			return err
 		}
 	}
 	// Instantiate the local table so that we can attach methods to it
-	if ctx.namespace == "" {
-		_, err := fmt.Fprintf(w, "local %s = {}\n\n", name)
+	if r.ctx.namespace == "" {
+		_, err := fmt.Fprintf(r.dst, "local %s = {}\n\n", name)
 		if err != nil {
 			return err
 		}
-	} else if _, err := fmt.Fprintln(w); err != nil {
+	} else if _, err := fmt.Fprintln(r.dst); err != nil {
 		return err
 	}
 
 	// Write method docs for promoted methods
 	for _, method := range promotedMethods {
-		if err := writeFuncDocs(w, method.Name.Name, luaName, method.Doc, method.Type, ctx); err != nil {
+		if err := r.writeFuncDocs(method.Name.Name, luaName, method.Doc, method.Type); err != nil {
 			return err
 		}
 	}

@@ -51,7 +51,7 @@ func TestGoTypeToLua(t *testing.T) {
 				t.Fatalf("ParseExpr(%q): %v", test.goType, err)
 			}
 
-			if got := goTypeToLua(expr, generationContext{}); got != test.want {
+			if got := (&renderer{ctx: generationContext{}}).goTypeToLua(expr); got != test.want {
 				t.Errorf("goTypeToLua(%q) = %q, want %q", test.goType, got, test.want)
 			}
 		})

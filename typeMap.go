@@ -7,7 +7,7 @@ import (
 )
 
 // Translates Go AST expressions into LuaCATS type strings
-func goTypeToLua(t ast.Expr, ctx generationContext) string {
+func (r *renderer) goTypeToLua(t ast.Expr) string {
 	switch t := t.(type) {
 
 	// Identifiers (basic types and custom structs)
@@ -24,28 +24,30 @@ func goTypeToLua(t ast.Expr, ctx generationContext) string {
 		case "error":
 			return "any" // Lua doesn't have an equivalent type
 		default:
-			if ctx.namespace != "" && ctx.types[t.Name] {
-				return ctx.namespace + "." + t.Name
+			if r.ctx.namespace != "" && r.ctx.types[t.Name] {
+				return r.ctx.namespace + "." + t.Name
 			}
 			return t.Name // Custom structs (e.g. "Point", "Line", "Rect")
 		}
 
 	// Arrays and slices
 	case *ast.ArrayType:
-		return goTypeToLua(t.Elt, ctx) + "[]" // e.g. A []Point becomes Point[] in LuaCATS
+		return r.goTypeToLua(t.Elt) + "[]" // e.g. A []Point becomes Point[] in LuaCATS
 
 	// Maps
 	case *ast.MapType:
-		return fmt.Sprintf("table<%s,%s>", goTypeToLua(t.Key, ctx), goTypeToLua(t.Value, ctx))
+		return fmt.Sprintf("table<%s,%s>", r.goTypeToLua(t.Key), r.goTypeToLua(t.Value))
 
 	// Pointers
 	case *ast.StarExpr:
-		return goTypeToLua(t.X, ctx) // Pointers are just the type itself in LuaCATS (drop the *)
+		return r.goTypeToLua(t.X) // Pointers are just the type itself in LuaCATS (drop the *)
 
 	// Selector expressions (e.g. pkg.Type)
 	case *ast.SelectorExpr:
-		// Use an empty context so a package.Type isn't mistaken for a local type that should become namespace.Type
-		return goTypeToLua(t.Sel, generationContext{}) // Drop the pkg prefix
+		// Avoid qualifying a selected type as if it were local to this package.
+		unqualified := *r
+		unqualified.ctx.namespace = ""
+		return unqualified.goTypeToLua(t.Sel) // Drop the pkg prefix
 
 	// Interface types
 	case *ast.InterfaceType:
@@ -53,7 +55,7 @@ func goTypeToLua(t ast.Expr, ctx generationContext) string {
 
 	// Function Types
 	case *ast.FuncType:
-		return funcTypeToLua(t, ctx)
+		return r.funcTypeToLua(t)
 
 	// Fallback to "any" type
 	default:
@@ -63,7 +65,7 @@ func goTypeToLua(t ast.Expr, ctx generationContext) string {
 
 // Converts Go func type to LuaCATS signature
 // e.g. func(int) string -> fun(arg1: integer): string
-func funcTypeToLua(t *ast.FuncType, ctx generationContext) string {
+func (r *renderer) funcTypeToLua(t *ast.FuncType) string {
 	var params []string // The list of parameters
 	paramIndex := 0     // The current parameter number
 	usedParamNames := make(map[string]any)
@@ -74,12 +76,12 @@ func funcTypeToLua(t *ast.FuncType, ctx generationContext) string {
 
 			// Handle Variadic Parameters (...)
 			if variadic, ok := param.Type.(*ast.Ellipsis); ok {
-				params = append(params, "...: "+goTypeToLua(variadic.Elt, ctx))
+				params = append(params, "...: "+r.goTypeToLua(variadic.Elt))
 				continue
 			}
 
 			// Determine parameter's Lua type
-			luaType := goTypeToLua(param.Type, ctx)
+			luaType := r.goTypeToLua(param.Type)
 
 			// If unnamed parameter, use arg1, arg2...
 			if len(param.Names) == 0 {
@@ -107,7 +109,7 @@ func funcTypeToLua(t *ast.FuncType, ctx generationContext) string {
 	// Handle return types
 	var results []string
 	for _, result := range t.Results.List {
-		luaType := goTypeToLua(result.Type, ctx)
+		luaType := r.goTypeToLua(result.Type)
 
 		if len(result.Names) == 0 {
 			results = append(results, luaType)
