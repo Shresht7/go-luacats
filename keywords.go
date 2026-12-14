@@ -17,6 +17,7 @@ var luaKeywords = map[string]any{
 	"until":    true,
 	"function": true,
 	"return":   true,
+	"then":     true,
 	"local":    true,
 	"break":    true,
 	"do":       true,
