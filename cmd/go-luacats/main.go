@@ -191,7 +191,10 @@ func parseArgs(args []string) (parsedArgs, error) {
 
 // returns usage string
 func getUsage() string {
-	return "Usage: go-luacats <source> [target] [--symbol package.Symbol ...] [--package [--namespace name]]"
+	return `Usage:
+  go-luacats <source> [target]
+  go-luacats <module> [target-dir] --symbol package.Symbol ...
+  go-luacats <package-dir> [target.lua] --package [--namespace name]`
 }
 
 // prints showHelp message to the writer
@@ -212,6 +215,13 @@ Without a target, selected definitions are combined and written to stdout. With 
 With --package, source is a Go package directory. The package is written under its Go package name unless --namespace overrides it.
 Without a target, package definitions are written to stdout. With a target, it must be a .lua file.
 --package cannot be combined with --symbol.
+
+Examples:
+  go-luacats path/to/file.go
+  go-luacats path/to/directory/ generated/
+  go doc -src os.ReadFile | go-luacats -
+  go-luacats path/to/module generated/ --symbol internal/api.Point
+  go-luacats path/to/package api.lua --package --namespace api
 
 Caution: Existing output files are overwritten.
 `, getUsage())
