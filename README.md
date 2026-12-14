@@ -96,7 +96,7 @@ go-luacats --version
 
 `source` can be a Go file, a directory, or `-` to read Go source from stdin.
 
-Reading from stdin can be extremely useful when combined with the `go doc -src` command.
+Reading from stdin can be useful with `go doc -src` for an individual declaration. For an entire package, use its source directory.
 
 If no `target` is provided, generated LuaCATS definitions are written to `stdout`. For a directory, the output is combined into one document.
 
@@ -129,6 +129,12 @@ go-luacats path/to/module generated/ --symbol internal/action.MyType --symbol in
 go-luacats path/to/package --package
 go-luacats path/to/package api.lua --package --namespace myapi
 go doc -src os.ReadFile | go-luacats -
+```
+
+To generate a standard-library package by import path, use `go list` to get its source directory:
+
+```sh
+go-luacats "$(go list -f '{{.Dir}}' net/http)" --package
 ```
 
 Directory processing is **non-recursive**. It skips `_test.go` files and files excluded by the build constraints for the configured platform. An explicitly supplied file is processed regardless of those filters.
