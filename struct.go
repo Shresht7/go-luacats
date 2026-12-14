@@ -40,7 +40,7 @@ func generateStructDocs(
 		if err != nil {
 			return err
 		}
-	} else if _, err := fmt.Fprintf(w, "%s = %s or {}\n\n", luaName, luaName); err != nil {
+	} else if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
 

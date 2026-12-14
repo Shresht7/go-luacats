@@ -21,7 +21,7 @@ func generateInterfaceDocs(name string, doc *ast.CommentGroup, iface *ast.Interf
 		if _, err := fmt.Fprintf(w, "local %s = {}\n\n", name); err != nil {
 			return err
 		}
-	} else if _, err := fmt.Fprintf(w, "%s = %s or {}\n\n", luaName, luaName); err != nil {
+	} else if _, err := fmt.Fprintln(w); err != nil {
 		return err
 	}
 
