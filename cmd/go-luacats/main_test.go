@@ -382,3 +382,52 @@ func TestParseArgsRejectsUnknownOption(t *testing.T) {
 		t.Fatal("expected an error for an unknown object")
 	}
 }
+
+func TestRunWithSelectedTypesToStdout(t *testing.T) {
+	root := t.TempDir()
+	packageDir := filepath.Join(root, "internal", "api")
+	if err := os.MkdirAll(packageDir, 0755); err != nil {
+		t.Fatal(err)
+	}
+
+	source := heredoc(`
+		package api
+
+		type Point struct { X int }
+
+		func Double(x int) int {
+			return x * 2
+		}
+	`)
+
+	if err := os.WriteFile(filepath.Join(packageDir, "api.go"), []byte(source), 0644); err != nil {
+		t.Fatal(err)
+	}
+
+	args := []string{
+		root,
+		"--symbol", "internal/api.Point",
+		"--symbol", "internal/api.Double",
+	}
+
+	var stdout bytes.Buffer
+	if err := run(args, nil, &stdout); err != nil {
+		t.Fatal(err)
+	}
+
+	want := heredoc(`
+		---@meta
+
+		---@class Point
+		---@field X integer
+		local Point = {}
+
+		---@param x integer
+		---@return integer
+		function Double(x) end
+	`)
+
+	if got := stdout.String(); got != want {
+		t.Errorf("stdout got %q, want %q", got, want)
+	}
+}
