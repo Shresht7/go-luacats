@@ -35,6 +35,8 @@ func writeFuncDocs(
 	// Parameters
 	var paramNames []string
 	paramIndex := 0
+	usedParamNames := make(map[string]any)
+
 	if funcType.Params != nil {
 		for _, param := range funcType.Params.List {
 			desc := fieldDescription(param)
@@ -54,17 +56,18 @@ func writeFuncDocs(
 			if len(param.Names) > 0 {
 				for _, name := range param.Names {
 					paramIndex++
-					paramNames = append(paramNames, name.Name)
-					if err := writeTypeAnnotation(w, "---@param", name.Name, luaType, desc); err != nil {
+					paramName := luaParameterName(name.Name, usedParamNames)
+					paramNames = append(paramNames, paramName)
+					if err := writeTypeAnnotation(w, "---@param", paramName, luaType, desc); err != nil {
 						return err
 					}
 				}
 			} else {
 				// Unnamed parameters, use argN
 				paramIndex++
-				name := fmt.Sprintf("arg%d", paramIndex)
-				paramNames = append(paramNames, name)
-				if err := writeTypeAnnotation(w, "---@param", name, luaType, desc); err != nil {
+				paramName := luaParameterName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
+				paramNames = append(paramNames, paramName)
+				if err := writeTypeAnnotation(w, "---@param", paramName, luaType, desc); err != nil {
 					return err
 				}
 			}

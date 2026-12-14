@@ -62,6 +62,7 @@ func goTypeToLua(t ast.Expr) string {
 func funcTypeToLua(t *ast.FuncType) string {
 	var params []string // The list of parameters
 	paramIndex := 0     // The current parameter number
+	usedParamNames := make(map[string]any)
 
 	// Handle function parameters
 	if t.Params != nil {
@@ -79,14 +80,16 @@ func funcTypeToLua(t *ast.FuncType) string {
 			// If unnamed parameter, use arg1, arg2...
 			if len(param.Names) == 0 {
 				paramIndex++
-				params = append(params, fmt.Sprintf("arg%d: %s", paramIndex, luaType))
+				name := luaParameterName(fmt.Sprintf("arg%d", paramIndex), usedParamNames)
+				params = append(params, fmt.Sprintf("%s: %s", name, luaType))
 				continue
 			}
 
 			// Named parameters
 			for _, name := range param.Names {
 				paramIndex++
-				params = append(params, fmt.Sprintf("%s: %s", name.Name, luaType))
+				paramName := luaParameterName(name.Name, usedParamNames)
+				params = append(params, fmt.Sprintf("%s: %s", paramName, luaType))
 			}
 		}
 	}
