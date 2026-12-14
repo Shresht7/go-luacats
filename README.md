@@ -104,19 +104,21 @@ If `target` is provided:
 - For a Go file, `target` is the output `.lua` file
 - For a directory, `target` is the output directory; one `.lua` file per eligible `.go` source file.
 
-With `--symbol`, `source` is the Go module root and `target` is required. Each
-selector uses a package path relative to `source` followed by an exported type,
+With `--symbol`, `source` is the Go module root. Each selector uses a package
+path relative to `source` followed by an exported type,
 function, or constant name (e.g., `pkg.Type`), or a method selector
 (e.g., `pkg.Type:Method`). Repeat `--symbol` to select multiple symbols. Selecting
-a type also includes its exported methods. The output directory mirrors the package
-paths, with one `.lua` file per selected symbol. `--symbol` can appear before or
-after positional arguments.
+a type also includes its exported methods. Without a `target`, selected definitions
+are combined into one document and written to `stdout`. With a `target`, the output
+directory mirrors the package paths, with one `.lua` file per selected symbol.
+`--symbol` can appear before or after positional arguments.
 
 ```sh
 go-luacats path/to/file.go
 go-luacats path/to/file.go output.lua
 go-luacats path/to/directory/
 go-luacats path/to/directory/ generated/
+go-luacats path/to/module --symbol internal/action.MyType --symbol internal/action.OtherType
 go-luacats path/to/module generated/ --symbol internal/action.MyType --symbol internal/action.OtherType
 go doc -src os.ReadFile | go-luacats -
 ```

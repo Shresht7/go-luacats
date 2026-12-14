@@ -130,17 +130,27 @@ func parseTypeSelector(value string) (typeSelector, error) {
 	return typeSelector{packagePath: packagePath, typeName: symbol}, nil
 }
 
+// Parses multiple type selectors
+func parseTypeSelectors(values []string) ([]typeSelector, error) {
+	selectors := make([]typeSelector, 0, len(values))
+	for _, value := range values {
+		selector, err := parseTypeSelector(value)
+		if err != nil {
+			return nil, err
+		}
+		selectors = append(selectors, selector)
+	}
+	return selectors, nil
+}
+
 // Generates LuaCATS for selected types only
 func generateSelectedTypes(sourceRoot, target string, values []string) error {
 	selectors := make([]typeSelector, 0, len(values))
 
 	// Parse all selectors
-	for _, value := range values {
-		selector, err := parseTypeSelector(value)
-		if err != nil {
-			return err
-		}
-		selectors = append(selectors, selector)
+	selectors, err := parseTypeSelectors(values)
+	if err != nil {
+		return err
 	}
 
 	// Generate each selected type
@@ -197,4 +207,37 @@ func generateStdinToFile(src io.Reader, target string) error {
 	}
 
 	return nil
+}
+
+// Generates selected LuaCATS definitions to a writer, in selection order
+func generateSelectedTypesToWriter(sourceRoot string, values []string, dst io.Writer) error {
+
+	selectors, err := parseTypeSelectors(values)
+	if err != nil {
+		return err
+	}
+
+	const header = "---@meta\n\n"
+	var output bytes.Buffer
+	output.WriteString(header)
+
+	for _, selector := range selectors {
+
+		packageDir := filepath.Join(sourceRoot, selector.packagePath)
+
+		var symbolOutput bytes.Buffer
+		if err := luacats.GenerateSymbol(packageDir, selector.typeName, &symbolOutput); err != nil {
+			return fmt.Errorf("generate %s: %w", selectorPath(selector), err)
+		}
+
+		body, ok := bytes.CutPrefix(symbolOutput.Bytes(), []byte(header))
+		if !ok {
+			return fmt.Errorf("Unexpected LuaCATS header for %s", selectorPath(selector))
+		}
+		output.Write(body)
+	}
+
+	_, err = io.Copy(dst, &output)
+	return err
+
 }
